@@ -1,0 +1,26 @@
+{
+  "name": "togetherfit-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "quasar dev",
+    "build": "quasar build",
+    "preview": "quasar preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@quasar/extras": "^1.0.0",
+    "@supabase/supabase-js": "^2.0.0",
+    "quasar": "^2.16.0",
+    "pinia": "^2.0.0",
+    "vue": "^3.4.0",
+    "vue-router": "^4.2.0"
+  },
+  "devDependencies": {
+    "@quasar/app-vite": "^1.11.0",
+    "@types/node": "^20.0.0",
+    "@vue/compiler-sfc": "^3.4.0",
+    "typescript": "^5.5.0",
+    "vite": "^2.9.13"
+  }
+}

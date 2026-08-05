@@ -1,0 +1,103 @@
+import { ref } from 'vue'
+import type { UserProfile } from '@shared/types/user'
+import { useAuthStore } from '../stores/auth'
+import { getMyCoupleMembership } from '../services/coupleService'
+import { getActiveChallenge } from '../services/challengeService'
+import { getProfiles } from '../services/profileService'
+import { getLatestCheckins } from '../services/weightService'
+import { getCoupleStreak, type CoupleStreak } from '../services/streakService'
+import { getAchievementsWithStatus, type AchievementStatus } from '../services/achievementService'
+
+export interface PartnerProgress {
+  profile: UserProfile
+  currentWeight: number
+}
+
+export interface DashboardData {
+  partners: PartnerProgress[]
+  streak: CoupleStreak
+  achievements: AchievementStatus[]
+  hasCouple: boolean
+  hasActiveChallenge: boolean
+}
+
+const EMPTY_STREAK: CoupleStreak = { successfulWeeks: 0, failedStreak: 0, consequenceLevel: 0 }
+
+export function useDashboard() {
+  const authStore = useAuthStore()
+  const data = ref<DashboardData | null>(null)
+  const loading = ref(false)
+  const error = ref('')
+
+  async function load() {
+    loading.value = true
+    error.value = ''
+
+    try {
+      const userId = authStore.user?.id
+
+      if (!userId) {
+        throw new Error('Not signed in.')
+      }
+
+      const membership = await getMyCoupleMembership()
+
+      if (!membership) {
+        data.value = {
+          partners: [],
+          streak: EMPTY_STREAK,
+          achievements: await getAchievementsWithStatus(userId),
+          hasCouple: false,
+          hasActiveChallenge: false
+        }
+        return
+      }
+
+      const [challenge, profiles, achievements] = await Promise.all([
+        getActiveChallenge(membership.coupleId),
+        getProfiles(membership.memberUserIds),
+        getAchievementsWithStatus(userId)
+      ])
+
+      const sortedProfiles = [...profiles].sort((a) => (a.id === userId ? -1 : 1))
+
+      if (!challenge) {
+        data.value = {
+          partners: sortedProfiles.map((profile) => ({
+            profile,
+            currentWeight: profile.startingWeight ?? 0
+          })),
+          streak: EMPTY_STREAK,
+          achievements,
+          hasCouple: true,
+          hasActiveChallenge: false
+        }
+        return
+      }
+
+      const [checkins, streak] = await Promise.all([
+        getLatestCheckins(challenge.id, membership.memberUserIds),
+        getCoupleStreak(challenge.id)
+      ])
+
+      const weightByUser = new Map(checkins.map((c) => [c.userId, c.weightKg]))
+
+      data.value = {
+        partners: sortedProfiles.map((profile) => ({
+          profile,
+          currentWeight: weightByUser.get(profile.id) ?? profile.startingWeight ?? 0
+        })),
+        streak,
+        achievements,
+        hasCouple: true,
+        hasActiveChallenge: true
+      }
+    } catch (err: any) {
+      error.value = err.message || 'Unable to load dashboard data.'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  return { data, loading, error, load }
+}

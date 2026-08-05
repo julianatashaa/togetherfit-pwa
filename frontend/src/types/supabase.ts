@@ -1,0 +1,161 @@
+// Hand-written subset of the generated Supabase schema types, covering
+// only what the app currently queries. Extend as later phases touch more
+// tables/views from database/migrations/.
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string
+          name: string
+          avatar_url: string | null
+          starting_weight_kg: number | null
+          goal_weight_kg: number | null
+          created_at: string
+        }
+        Insert: {
+          id: string
+          name: string
+          avatar_url?: string | null
+          starting_weight_kg?: number | null
+          goal_weight_kg?: number | null
+          created_at?: string
+        }
+        Update: Partial<{
+          name: string
+          avatar_url: string | null
+          starting_weight_kg: number | null
+          goal_weight_kg: number | null
+        }>
+        Relationships: []
+      }
+      couples: {
+        Row: {
+          id: string
+          name: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name?: string | null
+          created_at?: string
+        }
+        Update: Partial<{ name: string | null }>
+        Relationships: []
+      }
+      couple_members: {
+        Row: {
+          id: string
+          couple_id: string
+          user_id: string
+          joined_at: string
+        }
+        Insert: {
+          id?: string
+          couple_id: string
+          user_id: string
+          joined_at?: string
+        }
+        Update: Partial<{ couple_id: string; user_id: string }>
+        Relationships: []
+      }
+      challenges: {
+        Row: {
+          id: string
+          couple_id: string
+          weekly_target_kg: number
+          start_date: string
+          status: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          couple_id: string
+          weekly_target_kg?: number
+          start_date: string
+          status?: string
+          created_at?: string
+        }
+        Update: Partial<{ weekly_target_kg: number; start_date: string; status: string }>
+        Relationships: []
+      }
+      challenge_participants: {
+        Row: {
+          id: string
+          challenge_id: string
+          user_id: string
+          joined_at: string
+        }
+        Insert: {
+          id?: string
+          challenge_id: string
+          user_id: string
+          joined_at?: string
+        }
+        Update: Partial<{ challenge_id: string; user_id: string }>
+        Relationships: []
+      }
+      achievements: {
+        Row: {
+          code: string
+          name: string
+          description: string | null
+          icon: string | null
+          created_at: string
+        }
+        Insert: {
+          code: string
+          name: string
+          description?: string | null
+          icon?: string | null
+          created_at?: string
+        }
+        Update: Partial<{ name: string; description: string | null; icon: string | null }>
+        Relationships: []
+      }
+      user_achievements: {
+        Row: {
+          id: string
+          user_id: string
+          achievement_code: string
+          unlocked_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          achievement_code: string
+          unlocked_at?: string
+        }
+        Update: Partial<{ user_id: string; achievement_code: string }>
+        Relationships: []
+      }
+    }
+    Views: {
+      weight_checkins_with_status: {
+        Row: {
+          id: string
+          challenge_id: string
+          user_id: string
+          check_in_date: string
+          weight_kg: number
+          previous_weight_kg: number | null
+          weight_difference_kg: number | null
+          target_weight_loss_kg: number
+          status: string
+        }
+        Relationships: []
+      }
+      couple_challenge_streaks: {
+        Row: {
+          challenge_id: string
+          last_check_in_date: string | null
+          successful_weeks: number
+          failed_streak: number
+          consequence_level: number
+        }
+        Relationships: []
+      }
+    }
+    Functions: Record<string, never>
+  }
+}

@@ -1,0 +1,27 @@
+// Quasar palette — drives every Quasar component's color="primary" etc.
+$primary   : #2563EB;
+$secondary : #10B981;
+$accent    : #F59E0B;
+
+$dark      : #1A1A1A;
+$dark-page : #121212;
+
+$positive  : #10B981;
+$negative  : #E11D48;
+$info      : #3B82F6;
+$warning   : #F59E0B;
+
+// TogetherFit design tokens — available in every .scss-flavored style block
+// (this file is auto-imported project-wide by @quasar/app-vite), so
+// components should reference these instead of hardcoding colors.
+$tf-bg            : #F7F8FA;
+$tf-bg-elevated   : #FFFFFF;
+
+$tf-card-radius   : 12px;
+$tf-card-shadow   : 0 2px 8px rgba(15, 23, 42, 0.06);
+$tf-card-padding  : 20px;
+
+$tf-text-primary   : #1A1A1A;
+$tf-text-secondary : #6B7280;
+$tf-text-muted     : #9CA3AF;
+$tf-text-inverse   : #FFFFFF;

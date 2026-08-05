@@ -1,0 +1,36 @@
+:root {
+  --tf-color-primary: #{$primary};
+  --tf-color-secondary: #{$secondary};
+  --tf-color-accent: #{$accent};
+
+  --tf-bg: #{$tf-bg};
+  --tf-bg-elevated: #{$tf-bg-elevated};
+
+  --tf-card-radius: #{$tf-card-radius};
+  --tf-card-shadow: #{$tf-card-shadow};
+  --tf-card-padding: #{$tf-card-padding};
+
+  --tf-text-primary: #{$tf-text-primary};
+  --tf-text-secondary: #{$tf-text-secondary};
+  --tf-text-muted: #{$tf-text-muted};
+  --tf-text-inverse: #{$tf-text-inverse};
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--tf-bg);
+  color: var(--tf-text-primary);
+}
+
+.full-height {
+  min-height: 100vh;
+}
+
+.tf-card {
+  background-color: var(--tf-bg-elevated);
+  border-radius: var(--tf-card-radius);
+  box-shadow: var(--tf-card-shadow);
+  padding: var(--tf-card-padding);
+}

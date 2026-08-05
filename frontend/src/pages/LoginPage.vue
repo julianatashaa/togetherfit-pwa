@@ -1,0 +1,57 @@
+<template>
+  <AuthCard subtitle="Login to continue your weekly challenge.">
+    <q-form @submit.prevent="handleLogin">
+      <q-input v-model="email" label="Email" type="email" dense autofocus />
+      <q-input v-model="password" label="Password" type="password" dense class="q-mt-md" />
+
+      <q-btn type="submit" label="Login" color="primary" class="full-width q-mt-lg" :loading="loading" />
+    </q-form>
+
+    <div v-if="error" class="text-negative q-mt-md">{{ error }}</div>
+
+    <div class="auth-switch q-mt-md">
+      Don't have an account?
+      <router-link to="/signup">Sign up</router-link>
+    </div>
+  </AuthCard>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useAuth } from '../composables/useAuth'
+import AuthCard from '../components/auth/AuthCard.vue'
+
+const email = ref('')
+const password = ref('')
+const error = ref('')
+const loading = ref(false)
+
+const { signIn } = useAuth()
+
+async function handleLogin() {
+  loading.value = true
+  error.value = ''
+
+  try {
+    await signIn(email.value, password.value)
+  } catch (err: any) {
+    error.value = err.message || 'Unable to sign in.'
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<style scoped lang="scss">
+.auth-switch {
+  text-align: center;
+  font-size: 13px;
+  color: $tf-text-secondary;
+
+  a {
+    color: $primary;
+    font-weight: 600;
+    text-decoration: none;
+  }
+}
+</style>
