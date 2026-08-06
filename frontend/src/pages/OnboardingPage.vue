@@ -56,6 +56,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useOnboarding } from '../composables/useOnboarding'
+import { requiredRule, weightRangeRule } from '../utils/validationRules'
 
 const name = ref('')
 const startingWeight = ref('')
@@ -66,13 +67,6 @@ const error = ref('')
 const loading = ref(false)
 
 const { completeOnboarding } = useOnboarding()
-
-const requiredRule = (val: string) => (val !== null && val !== undefined && val !== '') || 'Required'
-
-const weightRangeRule = (val: string) => {
-  const n = Number(val)
-  return (n >= 20 && n <= 400) || 'Enter a realistic weight in kg'
-}
 
 const goalBelowStartingRule = (val: string) =>
   startingWeight.value === '' ||

@@ -1,4 +1,5 @@
 import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
+import { isProfileComplete } from '../utils/profile'
 import { useAuthStore } from '../stores/auth'
 import { useProfileStore } from '../stores/profile'
 
@@ -33,14 +34,14 @@ export async function authGuard(
       await profileStore.loadProfile(authStore.user.id)
     }
 
-    const hasProfile = profileStore.profile !== null
+    const hasCompletedOnboarding = isProfileComplete(profileStore.profile)
 
-    if (to.meta.requiresProfile === true && !hasProfile) {
+    if (to.meta.requiresProfile === true && !hasCompletedOnboarding) {
       next({ name: 'onboarding' })
       return
     }
 
-    if (to.name === 'onboarding' && hasProfile) {
+    if (to.name === 'onboarding' && hasCompletedOnboarding) {
       next({ name: 'dashboard' })
       return
     }

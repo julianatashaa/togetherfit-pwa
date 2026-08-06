@@ -48,7 +48,7 @@ export async function getProfiles(userIds: string[]): Promise<UserProfile[]> {
   return (data ?? []).map(toUserProfile)
 }
 
-export interface CreateProfileInput {
+export interface CompleteProfileInput {
   id: string
   name: string
   startingWeightKg: number
@@ -56,16 +56,19 @@ export interface CreateProfileInput {
   avatarUrl?: string
 }
 
-export async function createProfile(input: CreateProfileInput): Promise<UserProfile> {
+// The profiles row already exists by this point -- created by the
+// on_auth_user_created trigger (see database/migrations/013) the moment the
+// user signed up. Onboarding fills in the rest, it never creates the row.
+export async function completeProfile(input: CompleteProfileInput): Promise<UserProfile> {
   const { data, error } = await supabase
     .from('profiles')
-    .insert({
-      id: input.id,
+    .update({
       name: input.name,
       starting_weight_kg: input.startingWeightKg,
       goal_weight_kg: input.goalWeightKg,
       avatar_url: input.avatarUrl ?? null
     })
+    .eq('id', input.id)
     .select(PROFILE_COLUMNS)
     .single()
 

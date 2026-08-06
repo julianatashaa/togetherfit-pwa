@@ -1,7 +1,7 @@
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useProfileStore } from '../stores/profile'
-import { createProfile } from '../services/profileService'
+import { completeProfile } from '../services/profileService'
 import { uploadAvatar } from '../services/avatarService'
 
 export interface OnboardingInput {
@@ -29,7 +29,7 @@ export function useOnboarding() {
       avatarUrl = await uploadAvatar(userId, input.avatarFile)
     }
 
-    const profile = await createProfile({
+    const profile = await completeProfile({
       id: userId,
       name: input.name,
       startingWeightKg: input.startingWeightKg,

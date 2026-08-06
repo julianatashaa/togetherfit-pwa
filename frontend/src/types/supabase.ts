@@ -113,6 +113,36 @@ export interface Database {
         Update: Partial<{ name: string; description: string | null; icon: string | null }>
         Relationships: []
       }
+      weight_checkins: {
+        Row: {
+          id: string
+          challenge_id: string
+          user_id: string
+          check_in_date: string
+          weight_kg: number
+          target_weight_loss_kg: number
+          status: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          challenge_id: string
+          user_id: string
+          check_in_date: string
+          weight_kg: number
+          // Frozen server-side by trg_set_weight_checkin_result (008) --
+          // whatever the client sends here is overwritten before the
+          // NOT NULL check runs, so both are safely omittable.
+          target_weight_loss_kg?: number
+          status?: string
+          created_at?: string
+        }
+        // No update policy exists (weight_checkins is an append-only audit
+        // trail -- see 008_create_weight_checkins.sql), so there is
+        // nothing updatable to type here.
+        Update: Record<string, never>
+        Relationships: []
+      }
       user_achievements: {
         Row: {
           id: string

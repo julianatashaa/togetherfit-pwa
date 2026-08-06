@@ -44,6 +44,14 @@
 
       <CheckInCountdown v-if="data.hasActiveChallenge" :next-check-in-date="nextCheckInDate" class="q-mb-md" />
 
+      <q-btn
+        v-if="data.hasActiveChallenge"
+        label="Check in this week"
+        color="primary"
+        class="full-width q-mb-md"
+        @click="router.push({ name: 'check-in' })"
+      />
+
       <q-card flat class="tf-card achievements-card">
         <div class="text-subtitle1 achievements-card__title">Achievements</div>
         <div class="achievements-card__list">
@@ -66,15 +74,18 @@
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 import { useProfileStore } from '../stores/profile'
 import { useDashboard } from '../composables/useDashboard'
+import { getCurrentCheckInDate } from '../utils/checkInSchedule'
 import CoupleHeader from '../components/dashboard/CoupleHeader.vue'
 import WeightProgressCard from '../components/dashboard/WeightProgressCard.vue'
 import ChallengeStreakCard from '../components/dashboard/ChallengeStreakCard.vue'
 import CheckInCountdown from '../components/dashboard/CheckInCountdown.vue'
 import AchievementBadge from '../components/dashboard/AchievementBadge.vue'
 
+const router = useRouter()
 const { signOut } = useAuth()
 const profileStore = useProfileStore()
 const { data, loading, error, load } = useDashboard()
@@ -82,15 +93,7 @@ const { data, loading, error, load } = useDashboard()
 const greetingName = computed(() => profileStore.profile?.name || 'there')
 const headerPartners = computed(() => (data.value?.partners ?? []).map((p) => ({ name: p.profile.name })))
 
-function getNextThursday(): string {
-  const now = new Date()
-  const daysUntilThursday = (4 - now.getDay() + 7) % 7
-  const next = new Date(now)
-  next.setDate(now.getDate() + daysUntilThursday)
-  return next.toISOString()
-}
-
-const nextCheckInDate = getNextThursday()
+const nextCheckInDate = getCurrentCheckInDate().toISOString()
 
 onMounted(load)
 </script>

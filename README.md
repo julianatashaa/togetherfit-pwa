@@ -6,13 +6,12 @@ A couples weight-loss challenge PWA, built with Quasar (Vue 3) and Supabase.
 
 - **Phase 1** — Quasar PWA scaffold, Supabase-backed auth, protected routing. Done.
 - **Phase 1.5** — Dashboard UI built against mock data (design system, presentational components). Done.
-- **Phase 2** — Database schema designed and migrated (12 SQL files in `database/migrations/`). Done.
+- **Phase 2** — Database schema designed and migrated (13 SQL files in `database/migrations/`). Done.
 - **Phase 3** — Wiring the UI to real Supabase data, section by section:
   - Supabase project setup — done
   - Authentication (sign up / log in / log out / session persistence) — done
-  - Profile onboarding — done
-  - Dashboard integration (real data replacing mocks) — done
-  - Weight check-in flow — not yet built
+  - Profile onboarding — done (profile row is created server-side by a trigger on signup; onboarding fills it in)
+- **Phase 4** — Dashboard integration (real data, no mocks) and the weekly weight check-in flow. Done.
 - **Not built yet** (deliberately deferred): couple invite/pairing UI, achievement auto-unlocking, habits, motivation messages, notifications.
 
 Because there's no invite flow yet, pairing two users into a couple and starting a challenge currently requires running a one-time SQL script by hand (see [Pairing two users into a couple](#pairing-two-users-into-a-couple-manual-for-now) below).
@@ -36,7 +35,7 @@ shared/types/         TypeScript types shared conceptually across frontend/backe
 1. Create a project at [supabase.com/dashboard](https://supabase.com/dashboard). Save the database password it gives you.
 2. **Authentication → Providers → Email**: confirm Email is enabled, and turn **off** "Confirm email" (sign-up should log the user in immediately rather than waiting on an email link).
 3. **Authentication → URL Configuration**: set **Site URL** to `http://localhost:8080` (the frontend dev server's port).
-4. **SQL Editor → New Query**: paste and run every file in `database/migrations/`, **in numeric order, 001 through 012**. Check for a success message before moving to the next one — migration `003` depends on `001` having already run (it drops and recreates a policy from it).
+4. **SQL Editor → New Query**: paste and run every file in `database/migrations/`, **in numeric order, 001 through 013**. Check for a success message before moving to the next one — migration `003` depends on `001` having already run (it drops and recreates a policy from it), and `013` depends on `001`'s `profiles_insert_own` policy existing (it drops it).
    - This also creates the `avatars` Storage bucket (migration `011`) — no separate manual step needed for that.
 5. **Project Settings → API**: copy the **Project URL** and **anon public** key for the next step.
 
@@ -74,6 +73,7 @@ npm run build       # production build (quasar build), output in frontend/dist/s
 1. Go to `http://localhost:8080/signup` and create an account (real email format required, but nothing gets sent since email confirmation is off).
 2. You'll land on `/onboarding` automatically — fill in name, starting weight, goal weight, and optionally an avatar.
 3. After saving, you land on `/dashboard`. Since you're not paired with anyone yet, it'll show an empty state instead of weight-progress cards — that's expected until you complete the next step.
+4. Once paired (see below) and an active challenge exists, a "Check in this week" button appears on the dashboard, linking to `/check-in`. Check-ins are weekly (one per Thursday-anchored week) — submitting again before the next window just shows an "already checked in" state instead of a form.
 
 ## Pairing two users into a couple (manual, for now)
 

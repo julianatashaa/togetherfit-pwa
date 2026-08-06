@@ -38,3 +38,49 @@ export async function getLatestCheckins(challengeId: string, userIds: string[]):
 
   return Array.from(latestByUser.values())
 }
+
+export async function getCheckinForDate(
+  challengeId: string,
+  userId: string,
+  checkInDate: string
+): Promise<LatestCheckin | null> {
+  const { data, error } = await supabase
+    .from('weight_checkins_with_status')
+    .select('user_id, weight_kg, check_in_date')
+    .eq('challenge_id', challengeId)
+    .eq('user_id', userId)
+    .eq('check_in_date', checkInDate)
+    .maybeSingle()
+
+  if (error) {
+    throw error
+  }
+
+  return data ? { userId: data.user_id, weightKg: data.weight_kg, checkInDate: data.check_in_date } : null
+}
+
+export interface CreateCheckinInput {
+  challengeId: string
+  userId: string
+  checkInDate: string
+  weightKg: number
+}
+
+export async function createCheckin(input: CreateCheckinInput): Promise<LatestCheckin> {
+  const { data, error } = await supabase
+    .from('weight_checkins')
+    .insert({
+      challenge_id: input.challengeId,
+      user_id: input.userId,
+      check_in_date: input.checkInDate,
+      weight_kg: input.weightKg
+    })
+    .select('user_id, weight_kg, check_in_date')
+    .single()
+
+  if (error) {
+    throw error
+  }
+
+  return { userId: data.user_id, weightKg: data.weight_kg, checkInDate: data.check_in_date }
+}
