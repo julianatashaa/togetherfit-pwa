@@ -1,4 +1,10 @@
-module.exports = function () {
+const { checkSupabaseEnv } = require('./build/check-env.cjs')
+
+module.exports = function (ctx) {
+  // Production builds (Vercel) fail early and clearly if the public Supabase
+  // settings are missing or wrong; dev builds only warn.
+  checkSupabaseEnv({ mode: ctx.prod ? 'production' : 'development', root: __dirname, strict: ctx.prod })
+
   return {
     supportTS: true,
 
