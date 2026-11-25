@@ -234,6 +234,16 @@ export interface Database {
       }
     }
     Views: {
+      weigh_in_timeline: {
+        Row: {
+          user_id: string
+          weighed_at: string
+          weight_kg: number
+          kind: 'onboarding' | 'weekly' | 'round_start' | 'round_end'
+          round_id: string | null
+        }
+        Relationships: []
+      }
       weight_checkins_with_status: {
         Row: {
           id: string

@@ -109,6 +109,36 @@ export async function getLatestRound(coupleId: string): Promise<Round | null> {
   }
 }
 
+export interface RoundRecord {
+  passed: number
+  failed: number
+  // Consecutive passed rounds, counting back from the most recent one.
+  passStreak: number
+}
+
+// The couple's track record across finished rounds.
+export async function getRoundRecord(coupleId: string): Promise<RoundRecord> {
+  const { data, error } = await supabase
+    .from('rounds')
+    .select('status, ends_at')
+    .eq('couple_id', coupleId)
+    .in('status', ['passed', 'failed'])
+    .order('ends_at', { ascending: false })
+
+  if (error) {
+    throw error
+  }
+
+  const statuses = (data ?? []).map((r) => r.status)
+  const firstFail = statuses.indexOf('failed')
+
+  return {
+    passed: statuses.filter((s) => s === 'passed').length,
+    failed: statuses.filter((s) => s === 'failed').length,
+    passStreak: firstFail === -1 ? statuses.length : firstFail
+  }
+}
+
 export function findWeighIn(round: Round, userId: string, kind: 'start' | 'end'): RoundWeighIn | null {
   return round.weighIns.find((w) => w.userId === userId && w.kind === kind) ?? null
 }

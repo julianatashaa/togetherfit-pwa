@@ -2,29 +2,31 @@ import { ref } from 'vue'
 import type { UserProfile } from '@shared/types/user'
 import { useAuthStore } from '../stores/auth'
 import { getMyCoupleMembership } from '../services/coupleService'
-import { getActiveChallenge } from '../services/challengeService'
 import { getProfiles } from '../services/profileService'
-import { getLatestCheckins } from '../services/weightService'
-import { getCoupleStreak, type CoupleStreak } from '../services/streakService'
 import { getAchievementsWithStatus, type AchievementStatus } from '../services/achievementService'
-import { evaluateMyRounds, getLatestRound, type Round } from '../services/roundService'
+import { evaluateMyRounds, getLatestRound, getRoundRecord, type Round, type RoundRecord } from '../services/roundService'
+import { getLatestWeights } from '../services/weightTimelineService'
 
 export interface PartnerProgress {
   profile: UserProfile
+  // Latest point on the weight timeline (018); the onboarding weight if
+  // they've never weighed in since.
   currentWeight: number
+  lastWeighedAt: string | null
 }
 
 export interface DashboardData {
+  // Me first, then my partner (if any).
   partners: PartnerProgress[]
-  streak: CoupleStreak
   achievements: AchievementStatus[]
   hasCouple: boolean
-  hasActiveChallenge: boolean
-  // Most recent round (any status), null if none yet or not fully paired.
+  fullyPaired: boolean
+  // Most recent round (any status); null if none yet or not fully paired.
   round: Round | null
+  record: RoundRecord
 }
 
-const EMPTY_STREAK: CoupleStreak = { successfulWeeks: 0, failedStreak: 0, consequenceLevel: 0 }
+const EMPTY_RECORD: RoundRecord = { passed: 0, failed: 0, passStreak: 0 }
 
 export function useDashboard() {
   const authStore = useAuthStore()
@@ -44,20 +46,8 @@ export function useDashboard() {
       }
 
       const membership = await getMyCoupleMembership()
-
-      if (!membership) {
-        data.value = {
-          partners: [],
-          streak: EMPTY_STREAK,
-          achievements: await getAchievementsWithStatus(userId),
-          hasCouple: false,
-          hasActiveChallenge: false,
-          round: null
-        }
-        return
-      }
-
-      const fullyPaired = membership.memberUserIds.length >= 2
+      const memberIds = membership?.memberUserIds ?? [userId]
+      const fullyPaired = memberIds.length >= 2
 
       // Close the round first if its end time has passed (016), so the
       // dashboard never shows a finished round as still running.
@@ -65,53 +55,31 @@ export function useDashboard() {
         await evaluateMyRounds()
       }
 
-      const [challenge, profiles, achievements, round] = await Promise.all([
-        getActiveChallenge(membership.coupleId),
-        getProfiles(membership.memberUserIds),
+      const [profiles, weights, achievements, round, record] = await Promise.all([
+        getProfiles(memberIds),
+        getLatestWeights(memberIds),
         getAchievementsWithStatus(userId),
-        fullyPaired ? getLatestRound(membership.coupleId) : Promise.resolve(null)
+        fullyPaired && membership ? getLatestRound(membership.coupleId) : Promise.resolve(null),
+        fullyPaired && membership ? getRoundRecord(membership.coupleId) : Promise.resolve(EMPTY_RECORD)
       ])
 
-      // Current user first, partner second. (A comparator that only looks
-      // at one argument isn't a valid sort order, so the result used to
-      // depend on the order rows came back from the database.)
-      const sortedProfiles = [
-        ...profiles.filter((p) => p.id === userId),
-        ...profiles.filter((p) => p.id !== userId)
-      ]
-
-      if (!challenge) {
-        data.value = {
-          partners: sortedProfiles.map((profile) => ({
-            profile,
-            currentWeight: profile.startingWeight ?? 0
-          })),
-          streak: EMPTY_STREAK,
-          achievements,
-          hasCouple: true,
-          hasActiveChallenge: false,
-          round
-        }
-        return
-      }
-
-      const [checkins, streak] = await Promise.all([
-        getLatestCheckins(challenge.id, membership.memberUserIds),
-        getCoupleStreak(challenge.id)
-      ])
-
-      const weightByUser = new Map(checkins.map((c) => [c.userId, c.weightKg]))
+      // Current user first, partner second.
+      const ordered = [...profiles.filter((p) => p.id === userId), ...profiles.filter((p) => p.id !== userId)]
 
       data.value = {
-        partners: sortedProfiles.map((profile) => ({
-          profile,
-          currentWeight: weightByUser.get(profile.id) ?? profile.startingWeight ?? 0
-        })),
-        streak,
+        partners: ordered.map((profile) => {
+          const latest = weights.get(profile.id)
+          return {
+            profile,
+            currentWeight: latest?.weightKg ?? profile.startingWeight ?? 0,
+            lastWeighedAt: latest && latest.kind !== 'onboarding' ? latest.weighedAt : null
+          }
+        }),
         achievements,
-        hasCouple: true,
-        hasActiveChallenge: true,
-        round
+        hasCouple: !!membership,
+        fullyPaired,
+        round,
+        record
       }
     } catch (err: any) {
       error.value = err.message || 'Unable to load dashboard data.'
