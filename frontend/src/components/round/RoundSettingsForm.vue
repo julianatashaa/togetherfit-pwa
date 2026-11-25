@@ -49,6 +49,16 @@
         {{ idea }}
       </q-chip>
     </div>
+    <div v-if="penaltyEditsLeft !== undefined" class="round-form__edits">
+      <div>{{ penaltyEditsLabel(penaltyEditsLeft) }}</div>
+      <div class="round-form__edits-hint">
+        <template v-if="currentPenalty === undefined">
+          After you propose, either of you can change the penalty {{ PENALTY_EDIT_LIMIT }} times in total.
+        </template>
+        <template v-else-if="penaltyChanged">Changing the penalty uses 1 edit, shared between you both.</template>
+        <template v-else>Changing only the length or target doesn't use an edit.</template>
+      </div>
+    </div>
 
     <q-btn type="submit" :label="submitLabel" color="primary" class="full-width q-mt-lg" :loading="saving" />
     <q-btn
@@ -64,8 +74,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { RoundPeriod, RoundSettings } from '../../services/roundService'
+import { PENALTY_EDIT_LIMIT, penaltyEditsLabel } from '../../utils/penaltyEdits'
 import { requiredRule } from '../../utils/validationRules'
 
 const props = defineProps<{
@@ -73,6 +84,11 @@ const props = defineProps<{
   submitLabel: string
   saving?: boolean
   cancellable?: boolean
+  // Shows "Penalty edits left: n of 3" (023).
+  penaltyEditsLeft?: number
+  // When changing an existing proposal: its current penalty, so the form
+  // can say whether this submit uses an edit.
+  currentPenalty?: string
 }>()
 
 const emit = defineEmits<{
@@ -90,7 +106,10 @@ const targetRule = (val: string) => {
   const n = Number(val)
   return (n > 0 && n <= 20) || 'Between 0.1 and 20 kg'
 }
-const requiredTextRule = (val: string) => (val ?? '').trim().length > 0 || 'Required'
+const penaltyChanged = computed(
+  () => props.currentPenalty !== undefined && penalty.value.trim() !== props.currentPenalty
+)
+const requiredTextRule =(val: string) => (val ?? '').trim().length > 0 || 'Required'
 
 function submit() {
   emit('submit', { period: period.value, targetKg: Number(target.value), penalty: penalty.value.trim() })
@@ -106,6 +125,20 @@ function submit() {
     font-size: 13px;
     color: $tf-text-secondary;
     margin-bottom: 6px;
+  }
+
+  &__edits {
+    margin-top: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: $tf-text-primary;
+  }
+
+  &__edits-hint {
+    font-weight: 400;
+    font-size: 12px;
+    color: $tf-text-secondary;
+    margin-top: 2px;
   }
 
   &__chips {

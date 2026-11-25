@@ -57,6 +57,15 @@
             <span class="history-page__penalty-text">{{ r.penalty }}</span>
             <span class="history-page__penalty-status">{{ penaltyStatus(r) }}</span>
           </footer>
+
+          <PenaltyHistory
+            :changes="r.penaltyChanges"
+            :timezone="r.timezone"
+            :my-id="myId"
+            :my-name="profileStore.profile?.name || 'You'"
+            :partner-name="partner?.name || 'Partner'"
+            class="history-page__changes"
+          />
         </article>
       </section>
     </div>
@@ -76,6 +85,7 @@ import { DEFAULT_TIMEZONE } from '../utils/time'
 import WeightChart from '../components/history/WeightChart.vue'
 import type { ChartSeries } from '../components/history/chartTypes'
 import PersonAvatar from '../components/shell/PersonAvatar.vue'
+import PenaltyHistory from '../components/round/PenaltyHistory.vue'
 
 const authStore = useAuthStore()
 const profileStore = useProfileStore()
@@ -285,6 +295,10 @@ onMounted(load)
     border-radius: 14px;
     padding: 10px 12px;
     font-size: 14px;
+  }
+
+  &__changes {
+    margin-top: 12px;
   }
 
   &__penalty-text {

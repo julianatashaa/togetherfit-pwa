@@ -77,6 +77,7 @@ function baseTables({ onboarded = true, couple = 'paired' } = {}) {
     rounds: [],
     round_partners: [],
     round_weigh_ins: [],
+    round_penalty_changes: [],
     weigh_in_timeline: [
       { user_id: ME, weighed_at: '2026-11-01T02:00:00.000Z', weight_kg: 80, kind: 'onboarding', round_id: null },
       ...(couple === 'paired'
@@ -117,6 +118,7 @@ function round(overrides) {
     checkin_opens_at: null,
     evaluated_at: null,
     created_at: '2026-11-25T06:00:00.000Z',
+    penalty_edits_used: 0,
     ...overrides
   }
 }
@@ -214,6 +216,39 @@ function proposed(t, by) {
   )
   return t
 }
+
+// Penalty edits (023). Each edit: [by, old, new, status, createdAt, respondedBy?]
+function withPenaltyEdits(t, roundId, edits, { denda } = {}) {
+  const r = t.rounds.find((x) => x.id === roundId)
+  edits.forEach(([by, oldD, newD, status, at, respondedBy], i) => {
+    t.round_penalty_changes.push({
+      id: `ffffffff-0000-4000-8000-00000000000${i + 1}`,
+      round_id: roundId,
+      couple_id: COUPLE,
+      edit_number: i + 1,
+      stage: status === 'applied' ? 'proposal' : 'round',
+      requested_by: by,
+      old_denda: oldD,
+      new_denda: newD,
+      status,
+      responded_by: respondedBy ?? null,
+      created_at: at,
+      resolved_at: status === 'pending' ? null : at
+    })
+  })
+  r.penalty_edits_used = edits.length
+  r.version = 1 + edits.length
+  if (denda) r.denda = denda
+  return t
+}
+
+const THREE_PROPOSAL_EDITS = [
+  [PARTNER, '30-minute walk', 'Do the dishes for a week', 'applied', '2026-12-02T01:20:00.000Z'],
+  [ME, 'Do the dishes for a week', '15-minute massage', 'applied', '2026-12-02T01:40:00.000Z'],
+  [PARTNER, '15-minute massage', 'Treat to a meal', 'applied', '2026-12-02T02:00:00.000Z']
+]
+const ONE_PROPOSAL_EDIT = [[ME, '30-minute walk', 'Treat to a meal', 'applied', '2026-12-02T01:40:00.000Z']]
+const PARTNER_PENDING = [[PARTNER, 'Treat to a meal', 'Cook dinner on Sunday', 'pending', '2026-11-27T12:30:00.000Z']]
 
 function make(name, path, { signedIn = true, tables, waitFor, now = NOW, actions, storage, delayPaths, failPaths, userAgent, offline, installPrompt }) {
   const t = tables ?? baseTables()
@@ -318,6 +353,95 @@ export function scenarios() {
       waitFor: 'text=Add TogetherFit to your Home Screen'
     }),
     make('32-offline-banner', '/home', { tables: activeRound(withHistory(baseTables()), { partnerEnd: 70.3 }), offline: true, waitFor: "text=You're offline" }),
-    make('33-offline-page', '/offline.html', { signedIn: false, waitFor: "text=You're offline" })
+    make('33-offline-page', '/offline.html', { signedIn: false, waitFor: "text=You're offline" }),
+
+    // Penalty edit limit (023)
+    make('34-round-propose-edits', '/round', { waitFor: 'text=Penalty edits left: 3 of 3' }),
+    make('35-round-review-edits-left', '/round', {
+      tables: withPenaltyEdits(proposed(withHistory(baseTables()), PARTNER), ROUND, ONE_PROPOSAL_EDIT),
+      waitFor: 'text=Penalty edits left: 2 of 3'
+    }),
+    make('36-round-suggest-changes-form', '/round', {
+      tables: withPenaltyEdits(proposed(withHistory(baseTables()), PARTNER), ROUND, ONE_PROPOSAL_EDIT),
+      actions: async (page) => {
+        await page.getByRole('button', { name: 'Suggest changes' }).click()
+        await page.getByLabel('Penalty (if the team fails, you both do it)').fill('15-minute massage')
+      },
+      waitFor: 'text=Changing the penalty uses 1 edit'
+    }),
+    make('37-round-review-no-edits', '/round', {
+      tables: withPenaltyEdits(proposed(withHistory(baseTables()), PARTNER), ROUND, THREE_PROPOSAL_EDITS),
+      waitFor: 'text=Penalty edits left: 0 of 3'
+    }),
+    make('38-round-cancel-dialog', '/round', {
+      tables: withPenaltyEdits(proposed(withHistory(baseTables()), PARTNER), ROUND, THREE_PROPOSAL_EDITS),
+      actions: async (page) => {
+        await page.getByRole('button', { name: 'Cancel proposal' }).click()
+      },
+      waitFor: 'text=Cancel this proposal?'
+    }),
+    make('39-round-active-change-penalty', '/round', {
+      tables: activeRound(withHistory(baseTables())),
+      now: BEFORE_WINDOW,
+      waitFor: 'text=Change penalty'
+    }),
+    make('40-round-change-penalty-dialog', '/round', {
+      tables: activeRound(withHistory(baseTables())),
+      now: BEFORE_WINDOW,
+      actions: async (page) => {
+        await page.getByRole('button', { name: 'Change penalty' }).click()
+        await page.getByLabel('New penalty').fill('Cook dinner on Sunday')
+      },
+      waitFor: 'text=Change the penalty'
+    }),
+    make('41-round-pending-for-me', '/round', {
+      tables: withPenaltyEdits(activeRound(withHistory(baseTables())), ROUND, PARTNER_PENDING),
+      now: BEFORE_WINDOW,
+      waitFor: 'text=Hann wants to change the penalty to:'
+    }),
+    make('42-round-pending-mine', '/round', {
+      tables: withPenaltyEdits(activeRound(withHistory(baseTables())), ROUND, [
+        [ME, 'Treat to a meal', 'Cook dinner on Sunday', 'pending', '2026-11-27T12:30:00.000Z']
+      ]),
+      now: BEFORE_WINDOW,
+      waitFor: 'text=Waiting for Hann to agree to:'
+    }),
+    make('43-round-no-edits-left', '/round', {
+      tables: withPenaltyEdits(
+        activeRound(withHistory(baseTables())),
+        ROUND,
+        [
+          [PARTNER, 'Treat to a meal', 'Cook dinner on Sunday', 'declined', '2026-11-26T12:30:00.000Z', ME],
+          [ME, 'Treat to a meal', '30-minute walk', 'agreed', '2026-11-27T02:10:00.000Z', PARTNER],
+          [PARTNER, '30-minute walk', 'Do the dishes for a week', 'declined', '2026-11-27T13:00:00.000Z', ME]
+        ],
+        { denda: '30-minute walk' }
+      ),
+      now: BEFORE_WINDOW,
+      waitFor: 'text=penalty edits for this round have been used'
+    }),
+    make('44-round-window-locked', '/round', {
+      tables: withPenaltyEdits(activeRound(withHistory(baseTables()), { partnerEnd: 70.3 }), ROUND, [
+        [PARTNER, 'Treat to a meal', 'Cook dinner on Sunday', 'expired', '2026-11-30T14:00:00.000Z']
+      ]),
+      waitFor: 'text=locked because the check-in window is open'
+    }),
+    make('45-home-penalty-change', '/home', {
+      tables: withPenaltyEdits(activeRound(withHistory(baseTables())), ROUND, PARTNER_PENDING),
+      now: BEFORE_WINDOW,
+      waitFor: 'text=Hann wants to change the penalty'
+    }),
+    make('46-history-penalty-changes', '/history', {
+      tables: (() => {
+        const t = withHistory(baseTables())
+        t.round_penalty_changes.push(
+          { id: 'ffffffff-0000-4000-8000-000000000011', round_id: R2, couple_id: COUPLE, edit_number: 1, stage: 'proposal', requested_by: PARTNER, old_denda: 'Treat to a meal', new_denda: '30-minute walk', status: 'applied', responded_by: null, created_at: '2026-11-11T16:10:00.000Z', resolved_at: '2026-11-11T16:10:00.000Z' },
+          { id: 'ffffffff-0000-4000-8000-000000000012', round_id: R2, couple_id: COUPLE, edit_number: 2, stage: 'round', requested_by: ME, old_denda: '30-minute walk', new_denda: 'Do the dishes for a week', status: 'declined', responded_by: PARTNER, created_at: '2026-11-14T03:00:00.000Z', resolved_at: '2026-11-14T05:00:00.000Z' }
+        )
+        t.rounds.find((r) => r.id === R2).penalty_edits_used = 2
+        return t
+      })(),
+      waitFor: 'text=Penalty changes'
+    })
   ]
 }

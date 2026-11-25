@@ -149,7 +149,7 @@ npm run dev
 
 | Command | What it covers | Needs |
 |---|---|---|
-| `npm run test:db` (repo root) | All migrations in an in-process Postgres: pairing, rounds, check-ins and evaluation, denda, the weight timeline's RLS, migration tracking. Can fast-forward time, so it covers rounds ending. | Nothing (no network, no Docker) |
+| `npm run test:db` (repo root) | All migrations in an in-process Postgres: pairing, rounds, check-ins and evaluation, denda, penalty edit limit (023), the weight timeline's RLS, migration tracking. Can fast-forward time, so it covers rounds ending. | Nothing (no network, no Docker) |
 | `cd frontend && npm run verify:live` | The same RPCs the app calls, against a real **test** Supabase project. | `frontend/.env.test.local` (see below) |
 | `cd frontend && npm run typecheck` / `npx vue-tsc --noEmit` / `npm run build` | Types and templates. | Nothing |
 

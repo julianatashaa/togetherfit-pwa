@@ -6,6 +6,7 @@ export type NextStepKind =
   | 'plan-first'
   | 'waiting-agree'
   | 'review'
+  | 'penalty-change'
   | 'start-weight'
   | 'countdown'
   | 'check-in'
@@ -103,6 +104,20 @@ export function nextStep(round: Round | null, myId: string, partnerName: string,
         title: "You're both in!",
         body: 'Results arrive when the round ends. You can still correct your weight until then.',
         action: { label: 'Round details', icon: 'sym_r_flag', to: 'round' }
+      }
+    }
+
+    // Partner asked to change the penalty (023); only answerable before
+    // the check-in window opens.
+    const pending = round.penaltyChanges?.find((c) => c.status === 'pending')
+    if (pending && pending.requestedBy !== myId) {
+      return {
+        kind: 'penalty-change',
+        tone: 'coral',
+        eyebrow: 'Penalty change',
+        title: `${p} wants to change the penalty`,
+        body: `New penalty: ${pending.newPenalty}`,
+        action: { label: 'Review the change', icon: 'sym_r_gavel', to: 'round' }
       }
     }
 

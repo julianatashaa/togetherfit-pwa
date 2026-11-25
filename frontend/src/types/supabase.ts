@@ -179,6 +179,8 @@ export interface Database {
           evaluated_at: string | null
           created_at: string
           updated_at: string
+          // 023: shared penalty edits used this round (0..3)
+          penalty_edits_used: number
         }
         // Only ever written by the round RPCs in 015 (security definer) --
         // there is no client insert/update policy.
@@ -194,6 +196,27 @@ export interface Database {
           denda_done_at: string | null
           result: 'passed' | 'failed' | 'missed' | null
         }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: []
+      }
+      round_penalty_changes: {
+        Row: {
+          id: string
+          round_id: string
+          couple_id: string
+          edit_number: number
+          stage: 'proposal' | 'round'
+          requested_by: string
+          old_denda: string
+          new_denda: string
+          status: 'applied' | 'pending' | 'agreed' | 'declined' | 'expired'
+          responded_by: string | null
+          created_at: string
+          resolved_at: string | null
+        }
+        // Only written by update_round_proposal / request_penalty_change /
+        // respond_penalty_change (023, security definer).
         Insert: Record<string, never>
         Update: Record<string, never>
         Relationships: []
@@ -288,6 +311,18 @@ export interface Database {
       }
       accept_round: {
         Args: { p_round_id: string; p_version: number }
+        Returns: undefined
+      }
+      cancel_round_proposal: {
+        Args: { p_round_id: string }
+        Returns: undefined
+      }
+      request_penalty_change: {
+        Args: { p_round_id: string; p_denda: string; p_version: number }
+        Returns: undefined
+      }
+      respond_penalty_change: {
+        Args: { p_round_id: string; p_version: number; p_agree: boolean }
         Returns: undefined
       }
       my_latest_weigh_in: {

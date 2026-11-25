@@ -4,7 +4,8 @@
 //   cd frontend && npm run test:ui
 import { nextStep } from '../src/utils/nextStep'
 import { friendlyError, FriendlyError, OFFLINE_MESSAGE, SESSION_MESSAGE } from '../src/utils/friendlyError'
-import type { Round } from '../src/services/roundService'
+import type { PenaltyChange, Round } from '../src/services/roundService'
+import { penaltyEditsLabel, penaltyEditsLeft, penaltyLock } from '../src/utils/penaltyEdits'
 
 let failed = 0
 function expect(label: string, actual: unknown, expected: unknown) {
@@ -36,6 +37,8 @@ function round(over: Partial<Round>): Round {
       { userId: P, agreedAt: 'x', penaltyDoneAt: null, result: null }
     ],
     weighIns: [],
+    penaltyEditsUsed: 0,
+    penaltyChanges: [],
     ...over
   }
 }
@@ -56,6 +59,21 @@ expect('Window open, not checked in -> check in', k(round({ weighIns: [start(ME)
 expect('Window open, no start weight -> still check in (fallback/prompt there)', k(round({ weighIns: [] })), 'check-in')
 expect('Window open, I checked in, partner not -> waiting', k(round({ weighIns: [start(ME), end(ME)] })), 'waiting-checkin')
 expect('Window open, both checked in -> both in', k(round({ weighIns: [start(ME), end(ME), end(P)] })), 'both-checked-in')
+// --- penalty edits (023) -------------------------------------------------------
+const change = (by: string, status: PenaltyChange['status'] = 'pending'): PenaltyChange => ({
+  id: 'c1', editNumber: 1, stage: 'round', requestedBy: by, oldPenalty: 'Treat to a meal', newPenalty: '30-minute walk',
+  status, respondedBy: null, createdAt: 'x', resolvedAt: null
+})
+expect('Partner asked to change the penalty -> penalty-change step', k(round({ weighIns: [start(ME)], penaltyChanges: [change(P)] }), BEFORE_WINDOW), 'penalty-change')
+expect('My own pending request -> no penalty-change step', k(round({ weighIns: [start(ME)], penaltyChanges: [change(ME)] }), BEFORE_WINDOW), 'countdown')
+expect('Pending change after the window opened -> check in instead', k(round({ weighIns: [start(ME)], penaltyChanges: [change(P)] })), 'check-in')
+expect('Edits left label', penaltyEditsLabel(penaltyEditsLeft(round({ penaltyEditsUsed: 1 }))), 'Penalty edits left: 2 of 3')
+expect('Lock: none before the window with edits left', penaltyLock(round({}), BEFORE_WINDOW), null)
+expect('Lock: window open wins', penaltyLock(round({ penaltyEditsUsed: 3 }), NOW), 'window-open')
+expect('Lock: no edits left', penaltyLock(round({ penaltyEditsUsed: 3 }), BEFORE_WINDOW), 'no-edits')
+expect('Lock: one pending at a time', penaltyLock(round({ penaltyEditsUsed: 1, penaltyChanges: [change(P)] }), BEFORE_WINDOW), 'pending')
+expect('Lock: none for a proposal (form decides)', penaltyLock(round({ status: 'proposed' }), BEFORE_WINDOW), null)
+
 expect('Passed -> passed', k(round({ status: 'passed' })), 'passed')
 expect('Failed, my penalty not done -> owe penalty (berry)', [k(round({ status: 'failed' })), nextStep(round({ status: 'failed' }), ME, 'Hann', NOW).tone], ['owe-penalty', 'berry'])
 expect('Owe penalty shows the penalty text', nextStep(round({ status: 'failed' }), ME, 'Hann', NOW).body, 'Treat to a meal')

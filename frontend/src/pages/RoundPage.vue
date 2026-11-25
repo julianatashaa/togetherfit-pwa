@@ -60,6 +60,8 @@
           :submit-label="editing ? 'Send changes' : 'Propose round'"
           :saving="saving"
           :cancellable="editing || settingUpNext"
+          :penalty-edits-left="editing && openRound ? penaltyEditsLeft(openRound) : PENALTY_EDIT_LIMIT"
+          :current-penalty="editing && openRound ? openRound.penalty : undefined"
           class="q-mt-md"
           @submit="handleSubmit"
           @cancel="cancelForm"
@@ -72,7 +74,23 @@
         <div class="text-h6 q-mt-sm">Waiting for {{ partnerName }}</div>
         <div class="round-page__subtitle">The round starts as soon as they tap Agree.</div>
         <RoundTerms :settings="openRound" class="q-mt-md" />
-        <q-btn label="Edit proposal" icon="sym_r_edit" outline no-caps color="primary" class="full-width q-mt-md" @click="startEditing" />
+        <div class="round-page__edits">{{ penaltyEditsLabel(penaltyEditsLeft(openRound)) }}</div>
+        <q-btn
+          v-if="penaltyEditsLeft(openRound) > 0"
+          label="Edit proposal"
+          icon="sym_r_edit"
+          outline
+          no-caps
+          color="primary"
+          class="full-width q-mt-md"
+          @click="startEditing"
+        />
+        <p v-else class="round-page__locked">
+          <q-icon name="sym_r_lock" size="16px" aria-hidden="true" />
+          <span>All {{ PENALTY_EDIT_LIMIT }} penalty edits have been used, so this proposal can't be changed any more. {{ partnerName }} can agree to it, or either of you can cancel it.</span>
+        </p>
+        <PenaltyHistory v-bind="historyProps(openRound)" class="q-mt-md" />
+        <q-btn flat no-caps label="Cancel proposal" color="negative" class="full-width q-mt-sm" :disable="saving" @click="cancelDialog = true" />
       </template>
 
       <!-- Partner proposed it; my turn to agree or counter -->
@@ -81,8 +99,23 @@
         <div class="text-h6 q-mt-sm">{{ partnerName }} proposed a round</div>
         <div class="round-page__subtitle">Agree to start it now, or suggest different terms.</div>
         <RoundTerms :settings="openRound" class="q-mt-md" />
+        <div class="round-page__edits">{{ penaltyEditsLabel(penaltyEditsLeft(openRound)) }}</div>
         <q-btn label="Agree" icon="sym_r_check" color="primary" class="full-width q-mt-md" :loading="saving" @click="openAgreeDialog" />
-        <q-btn flat label="Suggest changes" color="primary" class="full-width q-mt-sm" :disable="saving" @click="startEditing" />
+        <q-btn
+          v-if="penaltyEditsLeft(openRound) > 0"
+          flat
+          label="Suggest changes"
+          color="primary"
+          class="full-width q-mt-sm"
+          :disable="saving"
+          @click="startEditing"
+        />
+        <p v-else class="round-page__locked">
+          <q-icon name="sym_r_lock" size="16px" aria-hidden="true" />
+          <span>All {{ PENALTY_EDIT_LIMIT }} penalty edits have been used, so this proposal can't be changed any more. You can agree to it or cancel it.</span>
+        </p>
+        <q-btn flat no-caps label="Cancel proposal" color="negative" class="full-width q-mt-sm" :disable="saving" @click="cancelDialog = true" />
+        <PenaltyHistory v-bind="historyProps(openRound)" class="q-mt-md" />
       </template>
 
       <!-- Running -->
@@ -102,6 +135,17 @@
           :partner-end="partnerEnd"
           :now="now"
           class="q-mt-sm"
+        />
+
+        <PenaltyPanel
+          :round="activeRound"
+          :my-id="myId"
+          :my-name="myName"
+          :partner-name="partnerName"
+          :now="now"
+          :saving="saving"
+          @request="requestNewPenalty"
+          @respond="answerPenaltyChange"
         />
 
         <!-- My start weight: missing, or still correctable in the first 24h -->
@@ -149,6 +193,18 @@
 
       <div v-if="actionError" class="text-negative q-mt-md">{{ actionError }}</div>
 
+      <!-- Cancel proposal: deletes it, so ask first -->
+      <q-dialog v-model="cancelDialog">
+        <q-card class="tf-card round-page__dialog">
+          <div class="text-h6">Cancel this proposal?</div>
+          <div class="round-page__subtitle">
+            It will be deleted for both of you. A new proposal starts again with {{ PENALTY_EDIT_LIMIT }} penalty edits.
+          </div>
+          <q-btn label="Cancel proposal" color="negative" class="full-width q-mt-md" :loading="saving" @click="handleCancelProposal" />
+          <q-btn flat label="Keep it" color="grey-7" class="full-width q-mt-sm" :disable="saving" @click="cancelDialog = false" />
+        </q-card>
+      </q-dialog>
+
       <!-- Agree: also captures the start weight (optional -- can be done later) -->
       <q-dialog v-model="agreeDialog">
         <q-card class="tf-card round-page__dialog">
@@ -180,7 +236,8 @@ import { useRouter } from 'vue-router'
 import { useRound } from '../composables/useRound'
 import { useProfileStore } from '../stores/profile'
 import { useLiveStore } from '../stores/live'
-import { canChangeStartWeight, type RoundSettings } from '../services/roundService'
+import { canChangeStartWeight, type Round, type RoundSettings } from '../services/roundService'
+import { PENALTY_EDIT_LIMIT, penaltyEditsLabel, penaltyEditsLeft } from '../utils/penaltyEdits'
 import { formatRoundDate, formatRoundTime } from '../utils/time'
 import RoundSettingsForm from '../components/round/RoundSettingsForm.vue'
 import RoundTerms from '../components/round/RoundTerms.vue'
@@ -188,6 +245,8 @@ import RoundProgress from '../components/round/RoundProgress.vue'
 import RoundResult from '../components/round/RoundResult.vue'
 import BigWeightInput from '../components/round/BigWeightInput.vue'
 import RoundSteps from '../components/round/RoundSteps.vue'
+import PenaltyPanel from '../components/round/PenaltyPanel.vue'
+import PenaltyHistory from '../components/round/PenaltyHistory.vue'
 import { markResultSeen } from '../utils/device'
 
 
@@ -196,6 +255,7 @@ const profileStore = useProfileStore()
 const liveStore = useLiveStore()
 const editing = ref(false)
 const agreeDialog = ref(false)
+const cancelDialog = ref(false)
 const showStartForm = ref(false)
 const now = ref(new Date())
 let clockTimer: ReturnType<typeof setInterval> | undefined
@@ -226,6 +286,9 @@ const {
   saveChanges,
   agree,
   saveStartWeight,
+  cancelProposal,
+  requestNewPenalty,
+  answerPenaltyChange,
   markPenaltyDone,
   proposeSameAgain,
   startNextRoundSetup,
@@ -271,6 +334,21 @@ async function handleAgree(weightKg: number | null) {
   // "your partner just changed the proposal") the page shows the new terms
   // and the message, and the user can review and agree again.
   agreeDialog.value = false
+}
+
+async function handleCancelProposal() {
+  await cancelProposal()
+  cancelDialog.value = false
+}
+
+function historyProps(round: Round) {
+  return {
+    changes: round.penaltyChanges,
+    timezone: round.timezone,
+    myId: myId.value,
+    myName: myName.value,
+    partnerName: partnerName.value
+  }
 }
 
 async function handleStartWeight(weightKg: number) {
@@ -357,6 +435,24 @@ onBeforeUnmount(() => clearInterval(clockTimer))
   &__dialog {
     width: 100%;
     max-width: 380px;
+  }
+
+  &__edits {
+    width: 100%;
+    text-align: left;
+    font-size: 12px;
+    color: $tf-text-secondary;
+    margin-top: 8px;
+  }
+
+  &__locked {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    text-align: left;
+    font-size: 13px;
+    color: $tf-text-secondary;
+    margin: 12px 0 0;
   }
 }
 </style>

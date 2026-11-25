@@ -59,6 +59,8 @@ export const useLiveStore = defineStore('live', () => {
       .channel(`couple-${coupleId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'couple_members', filter }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rounds', filter }, bump)
+      // Penalty change requests and answers (023).
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'round_penalty_changes', filter }, bump)
       // These two have no couple_id column to filter on; RLS limits them to
       // the couple's own rows anyway.
       .on('postgres_changes', { event: '*', schema: 'public', table: 'round_partners' }, bump)

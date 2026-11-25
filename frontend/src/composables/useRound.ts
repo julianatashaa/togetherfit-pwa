@@ -5,6 +5,7 @@ import { getMyCoupleMembership } from '../services/coupleService'
 import { getProfiles } from '../services/profileService'
 import {
   acceptRound,
+  cancelRoundProposal,
   evaluateMyRounds,
   setPenaltyDone,
   findWeighIn,
@@ -13,6 +14,8 @@ import {
   isUsableFallback,
   proposeRound,
   recordStartWeight,
+  requestPenaltyChange,
+  respondPenaltyChange,
   updateRoundProposal,
   type Round,
   type RoundSettings,
@@ -218,6 +221,34 @@ export function useRound() {
     settingUpNext.value = false
   }
 
+  // Either partner withdraws / turns down a proposal; it is deleted (023).
+  function cancelProposal() {
+    const round = openRound.value
+    return run(async () => {
+      if (!round || round.status !== 'proposed') throw new FriendlyError('There is no proposal to cancel.')
+      await cancelRoundProposal(round.id)
+    })
+  }
+
+  // During the round: ask for a new penalty. `reviewedVersion` is the round
+  // version on screen when the form opened.
+  function requestNewPenalty(penalty: string, reviewedVersion: number) {
+    const round = activeRound.value
+    return run(async () => {
+      if (!round) throw new FriendlyError('There is no running round.')
+      await requestPenaltyChange(round.id, penalty, reviewedVersion)
+    })
+  }
+
+  // Agree / decline the partner's pending change, as it was on screen.
+  function answerPenaltyChange(agree: boolean, reviewedVersion: number) {
+    const round = activeRound.value
+    return run(async () => {
+      if (!round) throw new FriendlyError('There is no running round.')
+      await respondPenaltyChange(round.id, reviewedVersion, agree)
+    })
+  }
+
   function saveStartWeight(weightKg: number) {
     const round = activeRound.value
     return run(async () => {
@@ -251,6 +282,9 @@ export function useRound() {
     saveChanges,
     agree,
     saveStartWeight,
+    cancelProposal,
+    requestNewPenalty,
+    answerPenaltyChange,
     markPenaltyDone,
     proposeSameAgain,
     startNextRoundSetup,

@@ -30,6 +30,23 @@ export interface RoundWeighIn {
   weighedAt: string
 }
 
+// One penalty edit (migration 023). Proposal-stage edits apply at once
+// ('applied'); in-round requests are 'pending' until the partner answers.
+export type PenaltyChangeStatus = 'applied' | 'pending' | 'agreed' | 'declined' | 'expired'
+
+export interface PenaltyChange {
+  id: string
+  editNumber: number
+  stage: 'proposal' | 'round'
+  requestedBy: string
+  oldPenalty: string
+  newPenalty: string
+  status: PenaltyChangeStatus
+  respondedBy: string | null
+  createdAt: string
+  resolvedAt: string | null
+}
+
 export interface Round extends RoundSettings {
   id: string
   status: RoundStatus
@@ -43,6 +60,10 @@ export interface Round extends RoundSettings {
   timezone: string
   partners: RoundPartner[]
   weighIns: RoundWeighIn[]
+  // Shared by both partners; at most PENALTY_EDIT_LIMIT per round (023).
+  penaltyEditsUsed: number
+  // Oldest first.
+  penaltyChanges: PenaltyChange[]
 }
 
 export interface WeighIn {
@@ -51,7 +72,25 @@ export interface WeighIn {
 }
 
 const ROUND_COLUMNS =
-  'id, period, target_kg, denda, status, proposed_by, version, starts_at, ends_at, checkin_opens_at, created_at'
+  'id, period, target_kg, denda, status, proposed_by, version, starts_at, ends_at, checkin_opens_at, created_at, penalty_edits_used'
+
+const PENALTY_CHANGE_COLUMNS =
+  'id, round_id, edit_number, stage, requested_by, old_denda, new_denda, status, responded_by, created_at, resolved_at'
+
+function toPenaltyChange(c: any): PenaltyChange {
+  return {
+    id: c.id,
+    editNumber: c.edit_number,
+    stage: c.stage,
+    requestedBy: c.requested_by,
+    oldPenalty: c.old_denda,
+    newPenalty: c.new_denda,
+    status: c.status,
+    respondedBy: c.responded_by,
+    createdAt: c.created_at,
+    resolvedAt: c.resolved_at
+  }
+}
 
 // The couple's most recent round (any status), or null if they've never
 // set one up. RLS already limits rows to the caller's own couple.
@@ -72,13 +111,14 @@ export async function getLatestRound(coupleId: string): Promise<Round | null> {
     return null
   }
 
-  const [partners, weighIns, couple] = await Promise.all([
+  const [partners, weighIns, couple, changes] = await Promise.all([
     supabase.from('round_partners').select('user_id, agreed_at, denda_done_at, result').eq('round_id', data.id),
     supabase.from('round_weigh_ins').select('user_id, kind, weight_kg, source, weighed_at').eq('round_id', data.id),
-    supabase.from('couples').select('timezone').eq('id', coupleId).maybeSingle()
+    supabase.from('couples').select('timezone').eq('id', coupleId).maybeSingle(),
+    supabase.from('round_penalty_changes').select(PENALTY_CHANGE_COLUMNS).eq('round_id', data.id).order('edit_number')
   ])
 
-  for (const result of [partners, weighIns, couple]) {
+  for (const result of [partners, weighIns, couple, changes]) {
     if (result.error) throw result.error
   }
 
@@ -107,7 +147,9 @@ export async function getLatestRound(coupleId: string): Promise<Round | null> {
       weightKg: Number(w.weight_kg),
       source: w.source,
       weighedAt: w.weighed_at
-    }))
+    })),
+    penaltyEditsUsed: data.penalty_edits_used ?? 0,
+    penaltyChanges: (changes.data ?? []).map(toPenaltyChange)
   }
 }
 
@@ -179,6 +221,42 @@ export async function updateRoundProposal(roundId: string, settings: RoundSettin
 // Agree -- the server rejects it if the proposal changed since.
 export async function acceptRound(roundId: string, version: number): Promise<void> {
   const { error } = await supabase.rpc('accept_round', { p_round_id: roundId, p_version: version })
+
+  if (error) {
+    throw error
+  }
+}
+
+// Deletes a proposal that hasn't started (either partner, 023).
+export async function cancelRoundProposal(roundId: string): Promise<void> {
+  const { error } = await supabase.rpc('cancel_round_proposal', { p_round_id: roundId })
+
+  if (error) {
+    throw error
+  }
+}
+
+// During a round: ask for a new penalty (uses one shared edit). `version`
+// is the round version on screen when the user opened the form.
+export async function requestPenaltyChange(roundId: string, penalty: string, version: number): Promise<void> {
+  const { error } = await supabase.rpc('request_penalty_change', {
+    p_round_id: roundId,
+    p_denda: penalty,
+    p_version: version
+  })
+
+  if (error) {
+    throw error
+  }
+}
+
+// The other partner's answer to the pending change, for the version they saw.
+export async function respondPenaltyChange(roundId: string, version: number, agree: boolean): Promise<void> {
+  const { error } = await supabase.rpc('respond_penalty_change', {
+    p_round_id: roundId,
+    p_version: version,
+    p_agree: agree
+  })
 
   if (error) {
     throw error
@@ -274,13 +352,15 @@ export async function getRoundHistory(coupleId: string): Promise<Round[]> {
   if (!rounds.data?.length) return []
 
   const ids = rounds.data.map((r) => r.id)
-  const [partners, weighIns] = await Promise.all([
+  const [partners, weighIns, changes] = await Promise.all([
     supabase.from('round_partners').select('round_id, user_id, agreed_at, denda_done_at, result').in('round_id', ids),
-    supabase.from('round_weigh_ins').select('round_id, user_id, kind, weight_kg, source, weighed_at').in('round_id', ids)
+    supabase.from('round_weigh_ins').select('round_id, user_id, kind, weight_kg, source, weighed_at').in('round_id', ids),
+    supabase.from('round_penalty_changes').select(PENALTY_CHANGE_COLUMNS).in('round_id', ids).order('edit_number')
   ])
 
   if (partners.error) throw partners.error
   if (weighIns.error) throw weighIns.error
+  if (changes.error) throw changes.error
 
   return rounds.data.map((data) => ({
     id: data.id,
@@ -306,6 +386,9 @@ export async function getRoundHistory(coupleId: string): Promise<Round[]> {
         weightKg: Number(w.weight_kg),
         source: w.source,
         weighedAt: w.weighed_at
-      }))
+      })),
+    penaltyEditsUsed: data.penalty_edits_used ?? 0,
+    penaltyChanges: (changes.data ?? []).filter((c) => c.round_id === data.id).map(toPenaltyChange)
   }))
 }
+

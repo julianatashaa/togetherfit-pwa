@@ -2,7 +2,7 @@
 //
 // Realtime itself can't run here, but its privacy rests on one thing this
 // CAN check: Supabase Realtime only delivers a change to a subscriber who
-// could SELECT that row under RLS. So: exactly the four intended tables are
+// could SELECT that row under RLS. So: exactly the intended tables are
 // published, and for each of them an outsider can read zero rows of another
 // couple while the partners can. (The live end-to-end check is
 // frontend/scripts/verify-realtime.mjs, for the test project.)
@@ -12,9 +12,10 @@ const { check, done } = makeChecker()
 const db = await createDb()
 const q = (sql, p) => db.query(sql, p).then((r) => r.rows)
 
-const PUBLISHED = ['couple_members', 'round_partners', 'round_weigh_ins', 'rounds']
+// round_penalty_changes was added by 023.
+const PUBLISHED = ['couple_members', 'round_partners', 'round_penalty_changes', 'round_weigh_ins', 'rounds']
 const pub = (await q("select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename")).map((r) => r.tablename)
-check('Exactly the four app tables are published for Realtime', JSON.stringify(pub) === JSON.stringify(PUBLISHED), JSON.stringify(pub))
+check('Exactly the five app tables are published for Realtime', JSON.stringify(pub) === JSON.stringify(PUBLISHED), JSON.stringify(pub))
 
 try {
   await rerun(db, '021_english_messages_and_realtime.sql')
@@ -33,6 +34,8 @@ for (const [u1, u2] of [[a, b], [c, d]]) {
   const p = await as(db, u1, "select propose_round('weekly', 0.5, 'Treat to a meal') id")
   await as(db, u2, 'select accept_round($1, 1)', [p.rows[0].id])
   await as(db, u1, 'select record_start_weight($1, 80)', [p.rows[0].id])
+  // A pending penalty change (023), so that table has rows to protect too.
+  await as(db, u2, "select request_penalty_change($1, '30-minute walk', 1)", [p.rows[0].id])
 }
 
 const abRound = (await q('select r.id from rounds r join couple_members cm on cm.couple_id = r.couple_id where cm.user_id = $1', [a]))[0].id
