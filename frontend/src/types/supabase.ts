@@ -33,6 +33,8 @@ export interface Database {
         Row: {
           id: string
           name: string | null
+          // IANA zone, set once (016); round times are shown in it.
+          timezone: string
           created_at: string
         }
         Insert: {
@@ -173,6 +175,7 @@ export interface Database {
           version: number
           starts_at: string | null
           ends_at: string | null
+          checkin_opens_at: string | null
           evaluated_at: string | null
           created_at: string
           updated_at: string
@@ -189,7 +192,26 @@ export interface Database {
           user_id: string
           agreed_at: string | null
           denda_done_at: string | null
+          result: 'passed' | 'failed' | 'missed' | null
         }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: []
+      }
+      round_weigh_ins: {
+        Row: {
+          id: string
+          round_id: string
+          user_id: string
+          kind: 'start' | 'end'
+          weight_kg: number
+          source: 'entered' | 'reused' | 'fallback'
+          weighed_at: string
+          created_at: string
+          updated_at: string
+        }
+        // Only written by record_start_weight / submit_end_checkin /
+        // accept_round (016, security definer).
         Insert: Record<string, never>
         Update: Record<string, never>
         Relationships: []
@@ -257,6 +279,22 @@ export interface Database {
       accept_round: {
         Args: { p_round_id: string; p_version: number }
         Returns: undefined
+      }
+      my_latest_weigh_in: {
+        Args: { p_before?: string }
+        Returns: { weight_kg: number; weighed_at: string }[]
+      }
+      record_start_weight: {
+        Args: { p_round_id: string; p_weight_kg: number }
+        Returns: undefined
+      }
+      submit_end_checkin: {
+        Args: { p_round_id: string; p_weight_kg: number }
+        Returns: undefined
+      }
+      evaluate_my_rounds: {
+        Args: Record<string, never>
+        Returns: number
       }
     }
   }

@@ -1,13 +1,22 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { getMyCoupleMembership } from '../services/coupleService'
-import { getActiveChallenge } from '../services/challengeService'
-import { getCheckinForDate, createCheckin } from '../services/weightService'
-import { getCurrentCheckInDate, toDateOnly } from '../utils/checkInSchedule'
+import {
+  evaluateMyRounds,
+  findWeighIn,
+  getLatestRound,
+  getMyLatestWeighIn,
+  isUsableFallback,
+  recordStartWeight,
+  submitEndCheckin,
+  type Round,
+  type WeighIn
+} from '../services/roundService'
 
-const UNIQUE_VIOLATION = '23505'
-
+// End-of-round check-in (migration 016): one per partner per round, inside
+// the round's check-in window, correctable until the round ends. Compared
+// against the partner's START weight for this round.
 export function useCheckIn() {
   const router = useRouter()
   const authStore = useAuthStore()
@@ -15,38 +24,58 @@ export function useCheckIn() {
   const loading = ref(true)
   const submitting = ref(false)
   const error = ref('')
-  const alreadyCheckedIn = ref(false)
+  const round = ref<Round | null>(null)
+  const latestWeighIn = ref<WeighIn | null>(null)
+  const weighInBeforeStart = ref<WeighIn | null>(null)
 
-  const checkInDate = toDateOnly(getCurrentCheckInDate())
-  let challengeId: string | null = null
+  const myId = computed(() => authStore.user?.id ?? '')
+  const myStart = computed(() => (round.value ? findWeighIn(round.value, myId.value, 'start') : null))
+  const myEnd = computed(() => (round.value ? findWeighIn(round.value, myId.value, 'end') : null))
+  const fallback = computed(() =>
+    !myStart.value && round.value && isUsableFallback(weighInBeforeStart.value, round.value.startsAt)
+      ? weighInBeforeStart.value
+      : null
+  )
+  // Without a start weight (recorded or a usable fallback) the server will
+  // refuse the end check-in, so ask for the start weight first.
+  const needsStartWeight = computed(() => !!round.value && !myStart.value && !fallback.value)
+
+  async function fetchState() {
+    const userId = myId.value
+
+    if (!userId) {
+      throw new Error('You must be signed in to check in.')
+    }
+
+    const membership = await getMyCoupleMembership()
+
+    if (!membership || membership.memberUserIds.length < 2) {
+      throw new Error('You need to be paired with a partner before you can check in.')
+    }
+
+    await evaluateMyRounds()
+    const latest = await getLatestRound(membership.coupleId)
+
+    if (!latest || latest.status !== 'active') {
+      round.value = null
+      throw new Error('There is no round running right now.')
+    }
+
+    round.value = latest
+    const [nowWeighIn, beforeStart] = await Promise.all([
+      getMyLatestWeighIn(),
+      latest.startsAt ? getMyLatestWeighIn(latest.startsAt) : Promise.resolve(null)
+    ])
+    latestWeighIn.value = nowWeighIn
+    weighInBeforeStart.value = beforeStart
+  }
 
   async function load() {
     loading.value = true
     error.value = ''
 
     try {
-      const userId = authStore.user?.id
-
-      if (!userId) {
-        throw new Error('You must be signed in to check in.')
-      }
-
-      const membership = await getMyCoupleMembership()
-
-      if (!membership) {
-        throw new Error('You need to be paired with a partner before you can check in.')
-      }
-
-      const challenge = await getActiveChallenge(membership.coupleId)
-
-      if (!challenge) {
-        throw new Error('There is no active challenge to check in for.')
-      }
-
-      challengeId = challenge.id
-
-      const existing = await getCheckinForDate(challenge.id, userId, checkInDate)
-      alreadyCheckedIn.value = existing !== null
+      await fetchState()
     } catch (err: any) {
       error.value = err.message || 'Unable to load check-in.'
     } finally {
@@ -54,32 +83,41 @@ export function useCheckIn() {
     }
   }
 
-  async function submitCheckIn(weightKg: number) {
-    const userId = authStore.user?.id
-
-    if (!userId || !challengeId) {
-      throw new Error('Unable to submit check-in.')
+  async function act(action: (roundId: string) => Promise<void>) {
+    if (!round.value) {
+      throw new Error('There is no round running right now.')
     }
 
     submitting.value = true
 
     try {
-      await createCheckin({ challengeId, userId, checkInDate, weightKg })
-      alreadyCheckedIn.value = true
-    } catch (err: any) {
-      if (err.code === UNIQUE_VIOLATION) {
-        alreadyCheckedIn.value = true
-        throw new Error("You've already checked in for this week.")
-      }
-      throw new Error(err.message || 'Unable to save your check-in.')
+      await action(round.value.id)
+      await fetchState()
     } finally {
       submitting.value = false
     }
   }
 
+  const saveStartWeight = (weightKg: number) => act((id) => recordStartWeight(id, weightKg))
+  const submitCheckIn = (weightKg: number) => act((id) => submitEndCheckin(id, weightKg))
+
   async function goToDashboard() {
     await router.push('/dashboard')
   }
 
-  return { loading, submitting, error, alreadyCheckedIn, checkInDate, load, submitCheckIn, goToDashboard }
+  return {
+    loading,
+    submitting,
+    error,
+    round,
+    latestWeighIn,
+    myStart,
+    myEnd,
+    fallback,
+    needsStartWeight,
+    load,
+    saveStartWeight,
+    submitCheckIn,
+    goToDashboard
+  }
 }

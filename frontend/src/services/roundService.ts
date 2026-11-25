@@ -1,7 +1,9 @@
 import { supabase } from '../composables/useSupabase'
+import { DEFAULT_TIMEZONE } from '../utils/time'
 
 export type RoundPeriod = 'weekly' | 'monthly'
 export type RoundStatus = 'proposed' | 'active' | 'passed' | 'failed'
+export type PartnerResult = 'passed' | 'failed' | 'missed'
 
 export interface RoundSettings {
   period: RoundPeriod
@@ -13,6 +15,17 @@ export interface RoundPartner {
   userId: string
   agreedAt: string | null
   dendaDoneAt: string | null
+  result: PartnerResult | null
+}
+
+export interface RoundWeighIn {
+  userId: string
+  kind: 'start' | 'end'
+  weightKg: number
+  // entered: typed in for this round; reused: weigh-in from <=48h before
+  // the start; fallback: weigh-in from <=7 days before (see migration 016)
+  source: 'entered' | 'reused' | 'fallback'
+  weighedAt: string
 }
 
 export interface Round extends RoundSettings {
@@ -22,16 +35,24 @@ export interface Round extends RoundSettings {
   version: number
   startsAt: string | null
   endsAt: string | null
+  checkinOpensAt: string | null
   createdAt: string
+  // The couple's time zone; all round times are displayed in it.
+  timezone: string
   partners: RoundPartner[]
+  weighIns: RoundWeighIn[]
+}
+
+export interface WeighIn {
+  weightKg: number
+  weighedAt: string
 }
 
 const ROUND_COLUMNS =
-  'id, period, target_kg, denda, status, proposed_by, version, starts_at, ends_at, created_at'
+  'id, period, target_kg, denda, status, proposed_by, version, starts_at, ends_at, checkin_opens_at, created_at'
 
 // The couple's most recent round (any status), or null if they've never
-// set one up. RLS already limits rows to the caller's own couple; the
-// couple_id filter just makes the intent explicit.
+// set one up. RLS already limits rows to the caller's own couple.
 export async function getLatestRound(coupleId: string): Promise<Round | null> {
   const { data, error } = await supabase
     .from('rounds')
@@ -49,13 +70,14 @@ export async function getLatestRound(coupleId: string): Promise<Round | null> {
     return null
   }
 
-  const partners = await supabase
-    .from('round_partners')
-    .select('user_id, agreed_at, denda_done_at')
-    .eq('round_id', data.id)
+  const [partners, weighIns, couple] = await Promise.all([
+    supabase.from('round_partners').select('user_id, agreed_at, denda_done_at, result').eq('round_id', data.id),
+    supabase.from('round_weigh_ins').select('user_id, kind, weight_kg, source, weighed_at').eq('round_id', data.id),
+    supabase.from('couples').select('timezone').eq('id', coupleId).maybeSingle()
+  ])
 
-  if (partners.error) {
-    throw partners.error
+  for (const result of [partners, weighIns, couple]) {
+    if (result.error) throw result.error
   }
 
   return {
@@ -68,17 +90,31 @@ export async function getLatestRound(coupleId: string): Promise<Round | null> {
     version: data.version,
     startsAt: data.starts_at,
     endsAt: data.ends_at,
+    checkinOpensAt: data.checkin_opens_at,
     createdAt: data.created_at,
+    timezone: couple.data?.timezone || DEFAULT_TIMEZONE,
     partners: (partners.data ?? []).map((p) => ({
       userId: p.user_id,
       agreedAt: p.agreed_at,
-      dendaDoneAt: p.denda_done_at
+      dendaDoneAt: p.denda_done_at,
+      result: p.result
+    })),
+    weighIns: (weighIns.data ?? []).map((w) => ({
+      userId: w.user_id,
+      kind: w.kind,
+      weightKg: Number(w.weight_kg),
+      source: w.source,
+      weighedAt: w.weighed_at
     }))
   }
 }
 
-// All writes go through the security definer functions in migration 015,
-// which enforce who may do what (only the non-proposer can accept, etc).
+export function findWeighIn(round: Round, userId: string, kind: 'start' | 'end'): RoundWeighIn | null {
+  return round.weighIns.find((w) => w.userId === userId && w.kind === kind) ?? null
+}
+
+// All writes go through the security definer functions in migrations
+// 015/016, which enforce who may do what and when.
 
 export async function proposeRound(settings: RoundSettings): Promise<string> {
   const { data, error } = await supabase.rpc('propose_round', {
@@ -115,6 +151,63 @@ export async function acceptRound(roundId: string, version: number): Promise<voi
   if (error) {
     throw error
   }
+}
+
+export async function recordStartWeight(roundId: string, weightKg: number): Promise<void> {
+  const { error } = await supabase.rpc('record_start_weight', { p_round_id: roundId, p_weight_kg: weightKg })
+
+  if (error) {
+    throw error
+  }
+}
+
+export async function submitEndCheckin(roundId: string, weightKg: number): Promise<void> {
+  const { error } = await supabase.rpc('submit_end_checkin', { p_round_id: roundId, p_weight_kg: weightKg })
+
+  if (error) {
+    throw error
+  }
+}
+
+// Closes any of the couple's rounds whose end time has passed (pass/fail).
+// Called whenever round screens load; harmless to call repeatedly.
+export async function evaluateMyRounds(): Promise<number> {
+  const { data, error } = await supabase.rpc('evaluate_my_rounds')
+
+  if (error) {
+    throw error
+  }
+
+  return data ?? 0
+}
+
+// The caller's latest weigh-in before `before` (default now), from round
+// weigh-ins or the old weekly check-ins.
+export async function getMyLatestWeighIn(before?: string): Promise<WeighIn | null> {
+  const { data, error } = await supabase.rpc('my_latest_weigh_in', before ? { p_before: before } : {})
+
+  if (error) {
+    throw error
+  }
+
+  const row = data?.[0]
+  return row ? { weightKg: Number(row.weight_kg), weighedAt: row.weighed_at } : null
+}
+
+// Mirrors submit_end_checkin's fallback: an earlier weigh-in counts as the
+// start weight only if it's from the 7 days before the round started.
+export const FALLBACK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+
+export function isUsableFallback(weighIn: WeighIn | null, roundStartsAt: string | null): boolean {
+  if (!weighIn || !roundStartsAt) return false
+  const start = new Date(roundStartsAt).getTime()
+  const at = new Date(weighIn.weighedAt).getTime()
+  return at < start && at >= start - FALLBACK_WINDOW_MS
+}
+
+// Start weight may be changed during the round's first 24h (016).
+export function canChangeStartWeight(round: Round, now: Date = new Date()): boolean {
+  return !!round.startsAt && now.getTime() <= new Date(round.startsAt).getTime() + 24 * 60 * 60 * 1000
 }
 
 export function periodLabel(period: RoundPeriod): string {

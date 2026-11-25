@@ -54,21 +54,94 @@
         <div class="text-h6 q-mt-sm">{{ partnerName }} proposed a round</div>
         <div class="round-page__subtitle">Agree to start it now, or suggest different terms.</div>
         <RoundTerms :settings="openRound" class="q-mt-md" />
-        <q-btn label="Setuju" icon="check" color="primary" class="full-width q-mt-md" :loading="saving" @click="agree" />
+        <q-btn label="Setuju" icon="check" color="primary" class="full-width q-mt-md" :loading="saving" @click="agreeDialog = true" />
         <q-btn flat label="Suggest changes" color="primary" class="full-width q-mt-sm" :disable="saving" @click="startEditing" />
       </template>
 
       <!-- Running -->
-      <template v-else-if="view === 'active' && openRound">
+      <template v-else-if="view === 'active' && activeRound">
         <q-icon name="flag" color="secondary" size="32px" />
         <div class="text-h6 q-mt-sm">Round in progress</div>
-        <div v-if="openRound.endsAt" class="round-page__subtitle">
-          Started {{ formatDateTime(openRound.startsAt!) }} · ends {{ formatDateTime(openRound.endsAt) }}
+        <div class="round-page__subtitle">Started {{ formatRoundTime(activeRound.startsAt!, activeRound.timezone) }}</div>
+
+        <RoundTerms :settings="activeRound" class="q-mt-md" />
+        <RoundProgress
+          :round="activeRound"
+          :my-name="myName"
+          :partner-name="partnerName"
+          :my-start="myStart"
+          :my-end="myEnd"
+          :partner-start="partnerStart"
+          :partner-end="partnerEnd"
+          :now="now"
+          class="q-mt-sm"
+        />
+
+        <!-- My start weight: missing, or still correctable in the first 24h -->
+        <div v-if="!myStart || showStartForm" class="round-page__section">
+          <div class="text-subtitle2">{{ myStart ? 'Change your start weight' : 'Record your start weight' }}</div>
+          <div class="round-page__subtitle">
+            <template v-if="myStart">You can change it during the first 24 hours of the round.</template>
+            <template v-else-if="myFallback">
+              If you skip this, your weigh-in of {{ myFallback.weightKg }} kg from
+              {{ formatRoundDate(myFallback.weighedAt, activeRound.timezone) }} is used.
+            </template>
+            <template v-else>You'll need it before your end-of-round check-in.</template>
+          </div>
+          <WeightForm
+            label="Weight right now (kg)"
+            submit-label="Save start weight"
+            :initial-kg="myStart?.weightKg ?? myLatestWeighIn?.weightKg"
+            :saving="saving"
+            class="q-mt-sm"
+            @submit="handleStartWeight"
+          >
+            <q-btn v-if="myStart" flat label="Cancel" color="grey-7" class="full-width q-mt-sm" @click="showStartForm = false" />
+          </WeightForm>
         </div>
-        <RoundTerms :settings="openRound" class="q-mt-md" />
+        <q-btn
+          v-else-if="!myEnd && canChangeStartWeight(activeRound, now)"
+          flat
+          dense
+          no-caps
+          label="Change my start weight"
+          color="primary"
+          class="q-mt-sm"
+          @click="showStartForm = true"
+        />
+
+        <q-btn
+          v-if="windowOpen"
+          :label="myEnd ? 'Update my check-in' : 'Check in now'"
+          icon="monitor_weight"
+          color="primary"
+          class="full-width q-mt-md"
+          @click="router.push({ name: 'check-in' })"
+        />
       </template>
 
       <div v-if="actionError" class="text-negative q-mt-md">{{ actionError }}</div>
+
+      <!-- Setuju: also captures the start weight (optional -- can be done later) -->
+      <q-dialog v-model="agreeDialog">
+        <q-card class="tf-card round-page__dialog">
+          <div class="text-h6">Setuju — start the round</div>
+          <div class="round-page__subtitle">
+            Weigh yourself now: this is your start weight. By the end you need to have lost
+            {{ openRound?.targetKg }} kg from it.
+          </div>
+          <WeightForm
+            label="Weight right now (kg)"
+            submit-label="Setuju & start"
+            :initial-kg="myLatestWeighIn?.weightKg"
+            :saving="saving"
+            class="q-mt-md"
+            @submit="handleAgree"
+          >
+            <q-btn flat no-caps label="Setuju — I'll weigh in later" color="primary" class="full-width q-mt-sm" :disable="saving" @click="handleAgree(null)" />
+          </WeightForm>
+        </q-card>
+      </q-dialog>
 
       <q-btn
         v-if="!loading"
@@ -88,21 +161,65 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRound } from '../composables/useRound'
-import type { RoundSettings } from '../services/roundService'
+import { useProfileStore } from '../stores/profile'
+import { canChangeStartWeight, type RoundSettings } from '../services/roundService'
+import { formatRoundDate, formatRoundTime } from '../utils/time'
 import RoundSettingsForm from '../components/round/RoundSettingsForm.vue'
 import RoundTerms from '../components/round/RoundTerms.vue'
+import RoundProgress from '../components/round/RoundProgress.vue'
+import WeightForm from '../components/round/WeightForm.vue'
 
 const POLL_MS = 5000
 
 const router = useRouter()
+const profileStore = useProfileStore()
 const editing = ref(false)
+const agreeDialog = ref(false)
+const showStartForm = ref(false)
+const now = ref(new Date())
+let clockTimer: ReturnType<typeof setInterval> | undefined
 const formKey = ref(0)
 let pollTimer: ReturnType<typeof setInterval> | undefined
 
-const { loading, error, actionError, saving, partner, openRound, view, prefill, load, refresh, propose, saveChanges, agree } =
-  useRound()
+const {
+  loading,
+  error,
+  actionError,
+  saving,
+  partner,
+  openRound,
+  activeRound,
+  view,
+  prefill,
+  myLatestWeighIn,
+  myStart,
+  myEnd,
+  partnerStart,
+  partnerEnd,
+  myFallback,
+  load,
+  refresh,
+  propose,
+  saveChanges,
+  agree,
+  saveStartWeight
+} = useRound()
 
 const partnerName = computed(() => partner.value?.name || 'your partner')
+const myName = computed(() => profileStore.profile?.name || 'You')
+const windowOpen = computed(
+  () =>
+    !!activeRound.value?.checkinOpensAt && now.value.getTime() >= new Date(activeRound.value.checkinOpensAt).getTime()
+)
+
+async function handleAgree(weightKg: number | null) {
+  const ok = await agree(weightKg)
+  if (ok) agreeDialog.value = false
+}
+
+async function handleStartWeight(weightKg: number) {
+  if (await saveStartWeight(weightKg)) showStartForm.value = false
+}
 
 function startEditing() {
   actionError.value = ''
@@ -115,16 +232,6 @@ async function handleSubmit(settings: RoundSettings) {
   if (ok) editing.value = false
 }
 
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit'
-  })
-}
-
 // If the round moved on underneath an open edit form (partner agreed or
 // started a different state), drop the form rather than submit stale edits.
 watch(view, (next, prev) => {
@@ -134,12 +241,19 @@ watch(view, (next, prev) => {
 onMounted(() => {
   load()
   // Only poll while there's something to wait for, and not mid-edit.
+  // Keep the partner's side current (agreement, edits, start weight,
+  // check-in) -- but never while one of my own forms or dialogs is open.
   pollTimer = setInterval(() => {
-    if (!editing.value && (view.value === 'waiting' || view.value === 'review' || view.value === 'setup')) refresh()
+    const myStartFormShowing = view.value === 'active' && (!myStart.value || showStartForm.value)
+    if (!editing.value && !agreeDialog.value && !myStartFormShowing) refresh()
   }, POLL_MS)
+  clockTimer = setInterval(() => (now.value = new Date()), 30000)
 })
 
-onBeforeUnmount(() => clearInterval(pollTimer))
+onBeforeUnmount(() => {
+  clearInterval(pollTimer)
+  clearInterval(clockTimer)
+})
 </script>
 
 <style scoped lang="scss">
@@ -167,6 +281,17 @@ onBeforeUnmount(() => clearInterval(pollTimer))
     color: $tf-text-secondary;
     font-size: 13px;
     margin-top: 4px;
+  }
+
+  &__section {
+    width: 100%;
+    margin-top: 16px;
+    text-align: left;
+  }
+
+  &__dialog {
+    width: 100%;
+    max-width: 380px;
   }
 }
 </style>

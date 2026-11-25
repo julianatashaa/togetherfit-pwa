@@ -7,7 +7,7 @@ import { getProfiles } from '../services/profileService'
 import { getLatestCheckins } from '../services/weightService'
 import { getCoupleStreak, type CoupleStreak } from '../services/streakService'
 import { getAchievementsWithStatus, type AchievementStatus } from '../services/achievementService'
-import { getLatestRound, type Round } from '../services/roundService'
+import { evaluateMyRounds, getLatestRound, type Round } from '../services/roundService'
 
 export interface PartnerProgress {
   profile: UserProfile
@@ -57,11 +57,19 @@ export function useDashboard() {
         return
       }
 
+      const fullyPaired = membership.memberUserIds.length >= 2
+
+      // Close the round first if its end time has passed (016), so the
+      // dashboard never shows a finished round as still running.
+      if (fullyPaired) {
+        await evaluateMyRounds()
+      }
+
       const [challenge, profiles, achievements, round] = await Promise.all([
         getActiveChallenge(membership.coupleId),
         getProfiles(membership.memberUserIds),
         getAchievementsWithStatus(userId),
-        membership.memberUserIds.length >= 2 ? getLatestRound(membership.coupleId) : Promise.resolve(null)
+        fullyPaired ? getLatestRound(membership.coupleId) : Promise.resolve(null)
       ])
 
       // Current user first, partner second. (A comparator that only looks

@@ -5,58 +5,133 @@
         <q-spinner color="primary" size="32px" />
       </div>
 
-      <template v-else-if="error">
-        <q-icon name="error_outline" color="negative" size="32px" />
-        <div class="text-negative q-mt-sm">{{ error }}</div>
-        <q-btn flat label="Back to dashboard" color="primary" class="q-mt-md" @click="goToDashboard" />
+      <template v-else-if="error || !round">
+        <q-icon name="info" color="primary" size="32px" />
+        <div class="q-mt-sm">{{ error || 'There is no round running right now.' }}</div>
+        <q-btn flat label="Go to round" color="primary" class="q-mt-md" @click="router.push({ name: 'round' })" />
       </template>
 
-      <template v-else-if="alreadyCheckedIn">
-        <div class="text-h6">You're all set</div>
-        <div class="checkin-page__subtitle">You've already checked in for this week. See you next Thursday.</div>
-        <q-btn label="Back to dashboard" color="primary" class="full-width q-mt-lg" @click="goToDashboard" />
+      <!-- Window not open yet -->
+      <template v-else-if="!windowOpen">
+        <q-icon name="schedule" color="primary" size="32px" />
+        <div class="text-h6 q-mt-sm">Check-in isn't open yet</div>
+        <div class="checkin-page__subtitle">
+          It opens {{ formatRoundTime(round.checkinOpensAt!, round.timezone) }} and closes
+          {{ formatRoundTime(round.endsAt!, round.timezone) }}.
+        </div>
       </template>
 
+      <!-- Need a start weight before the end check-in -->
+      <template v-else-if="needsStartWeight">
+        <div class="text-h6">First, your start weight</div>
+        <div class="checkin-page__subtitle">
+          There's no start weight for you this round, and no weigh-in from the week before it started.
+          Enter what you weighed when the round began ({{ formatRoundDate(round.startsAt!, round.timezone) }}) —
+          {{ partnerHint }}
+        </div>
+        <WeightForm
+          label="Start weight (kg)"
+          submit-label="Save start weight"
+          :initial-kg="latestWeighIn?.weightKg"
+          :saving="submitting"
+          class="q-mt-md"
+          @submit="handle(saveStartWeight, $event)"
+        />
+      </template>
+
+      <!-- Check in (or correct it) -->
       <template v-else>
-        <div class="text-h6">Weekly check-in</div>
-        <div class="checkin-page__subtitle">Log this week's weight to keep your streak alive.</div>
+        <div class="text-h6">{{ myEnd ? 'You checked in' : 'End-of-round check-in' }}</div>
+        <div class="checkin-page__subtitle">
+          Closes {{ formatRoundTime(round.endsAt!, round.timezone) }} ({{ timeLeft(round.endsAt!) }}).
+        </div>
 
-        <q-form @submit.prevent="handleSubmit" class="q-gutter-md q-mt-md">
-          <q-input
-            v-model="weight"
-            label="Current weight (kg)"
-            type="number"
-            step="0.1"
-            dense
-            :rules="[requiredRule, weightRangeRule]"
-          />
+        <div class="checkin-page__baseline">
+          <div>
+            Start weight: <b>{{ startKg }} kg</b>
+            <span v-if="!myStart && fallback" class="checkin-page__muted">
+              (your weigh-in from {{ formatRoundDate(fallback.weighedAt, round.timezone) }})
+            </span>
+          </div>
+          <div>Target: lose <b>{{ round.targetKg }} kg</b> → reach <b>{{ goalKg }} kg</b> or less</div>
+          <div v-if="myEnd" class="q-mt-xs">
+            Your check-in: <b>{{ myEnd.weightKg }} kg</b> —
+            <span :class="lostEnough ? 'text-positive' : 'text-negative'">
+              {{ lostEnough ? 'target reached' : `${remainingKg} kg to go` }}
+            </span>
+          </div>
+        </div>
 
-          <q-btn type="submit" label="Save check-in" color="primary" class="full-width" :loading="submitting" />
-        </q-form>
-
-        <div v-if="submitError" class="text-negative q-mt-md">{{ submitError }}</div>
+        <WeightForm
+          :key="myEnd?.weightKg ?? 'new'"
+          label="Your weight now (kg)"
+          :submit-label="myEnd ? 'Update check-in' : 'Save check-in'"
+          :initial-kg="myEnd?.weightKg"
+          :hint="myEnd ? 'You can correct it until the round ends.' : undefined"
+          :saving="submitting"
+          class="q-mt-md"
+          @submit="handle(submitCheckIn, $event)"
+        />
       </template>
+
+      <div v-if="submitError" class="text-negative q-mt-md">{{ submitError }}</div>
+
+      <q-btn
+        v-if="!loading"
+        flat
+        dense
+        size="sm"
+        label="Back to dashboard"
+        color="grey-7"
+        class="q-mt-lg"
+        @click="goToDashboard"
+      />
     </q-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useCheckIn } from '../composables/useCheckIn'
-import { requiredRule, weightRangeRule } from '../utils/validationRules'
+import { formatRoundDate, formatRoundTime, timeLeft } from '../utils/time'
+import WeightForm from '../components/round/WeightForm.vue'
 
-const weight = ref('')
+const router = useRouter()
 const submitError = ref('')
 
-const { loading, submitting, error, alreadyCheckedIn, load, submitCheckIn, goToDashboard } = useCheckIn()
+const {
+  loading,
+  submitting,
+  error,
+  round,
+  latestWeighIn,
+  myStart,
+  myEnd,
+  fallback,
+  needsStartWeight,
+  load,
+  saveStartWeight,
+  submitCheckIn,
+  goToDashboard
+} = useCheckIn()
 
-async function handleSubmit() {
+const windowOpen = computed(
+  () => !!round.value?.checkinOpensAt && Date.now() >= new Date(round.value.checkinOpensAt).getTime()
+)
+const startKg = computed(() => myStart.value?.weightKg ?? fallback.value?.weightKg ?? 0)
+const goalKg = computed(() => +(startKg.value - (round.value?.targetKg ?? 0)).toFixed(2))
+const lostEnough = computed(() => !!myEnd.value && startKg.value - myEnd.value.weightKg >= (round.value?.targetKg ?? 0) - 1e-9)
+const remainingKg = computed(() => (myEnd.value ? +(myEnd.value.weightKg - goalKg.value).toFixed(2) : 0))
+const partnerHint = 'your partner can see it, so be honest.'
+
+async function handle(action: (kg: number) => Promise<void>, weightKg: number) {
   submitError.value = ''
 
   try {
-    await submitCheckIn(Number(weight.value))
+    await action(weightKg)
   } catch (err: any) {
-    submitError.value = err.message || 'Unable to save your check-in.'
+    submitError.value = err.message || 'Unable to save. Please try again.'
   }
 }
 
@@ -90,9 +165,19 @@ onMounted(load)
     margin-top: 4px;
   }
 
-  .q-form {
+  &__baseline {
     width: 100%;
+    margin-top: 16px;
+    background: $tf-bg;
+    border-radius: 8px;
+    padding: 12px 14px;
     text-align: left;
+    font-size: 13px;
+    color: $tf-text-primary;
+  }
+
+  &__muted {
+    color: $tf-text-secondary;
   }
 }
 </style>

@@ -5,11 +5,17 @@ import { getMyCoupleMembership } from '../services/coupleService'
 import { getProfiles } from '../services/profileService'
 import {
   acceptRound,
+  evaluateMyRounds,
+  findWeighIn,
   getLatestRound,
+  getMyLatestWeighIn,
+  isUsableFallback,
   proposeRound,
+  recordStartWeight,
   updateRoundProposal,
   type Round,
-  type RoundSettings
+  type RoundSettings,
+  type WeighIn
 } from '../services/roundService'
 
 // What the Round page should show:
@@ -32,6 +38,10 @@ export function useRound() {
   const coupleId = ref<string | null>(null)
   const partner = ref<UserProfile | null>(null)
   const latest = ref<Round | null>(null)
+  // My most recent weigh-in (any source): prefills weight inputs.
+  const myLatestWeighIn = ref<WeighIn | null>(null)
+  // My latest weigh-in before the round started (for the 7-day fallback).
+  const myWeighInBeforeStart = ref<WeighIn | null>(null)
 
   const myId = computed(() => authStore.user?.id ?? '')
 
@@ -55,6 +65,22 @@ export function useRound() {
       : { ...DEFAULT_SETTINGS }
   )
 
+  const activeRound = computed(() => (openRound.value?.status === 'active' ? openRound.value : null))
+  const myStart = computed(() => (activeRound.value ? findWeighIn(activeRound.value, myId.value, 'start') : null))
+  const myEnd = computed(() => (activeRound.value ? findWeighIn(activeRound.value, myId.value, 'end') : null))
+  const partnerStart = computed(() =>
+    activeRound.value && partner.value ? findWeighIn(activeRound.value, partner.value.id, 'start') : null
+  )
+  const partnerEnd = computed(() =>
+    activeRound.value && partner.value ? findWeighIn(activeRound.value, partner.value.id, 'end') : null
+  )
+  // Earlier weigh-in that would be used as my start weight if I never record one.
+  const myFallback = computed(() =>
+    activeRound.value && !myStart.value && isUsableFallback(myWeighInBeforeStart.value, activeRound.value.startsAt)
+      ? myWeighInBeforeStart.value
+      : null
+  )
+
   async function fetchState() {
     const membership = await getMyCoupleMembership()
 
@@ -65,15 +91,23 @@ export function useRound() {
       return
     }
 
+    // Close the round first if its end has passed, so we never show a
+    // finished round as still running.
+    await evaluateMyRounds()
+
     const partnerId = membership.memberUserIds.find((id) => id !== myId.value)
-    const [profiles, round] = await Promise.all([
+    const [profiles, round, latestWeighIn] = await Promise.all([
       getProfiles(partnerId ? [partnerId] : []),
-      getLatestRound(membership.coupleId)
+      getLatestRound(membership.coupleId),
+      getMyLatestWeighIn()
     ])
 
     coupleId.value = membership.coupleId
     partner.value = profiles[0] ?? null
     latest.value = round
+    myLatestWeighIn.value = latestWeighIn
+    myWeighInBeforeStart.value =
+      round?.status === 'active' && round.startsAt ? await getMyLatestWeighIn(round.startsAt) : null
   }
 
   async function load() {
@@ -130,11 +164,25 @@ export function useRound() {
     })
   }
 
-  function agree() {
+  // Setuju, optionally with my start weight. The round only starts once
+  // both have agreed, so the weight is recorded only if it actually started
+  // (if somehow it didn't, the active screen will ask again later).
+  function agree(startWeightKg: number | null) {
     const round = openRound.value
     return run(async () => {
       if (!round) throw new Error('There is no proposal to agree to.')
       await acceptRound(round.id, round.version)
+      if (startWeightKg !== null) {
+        await recordStartWeight(round.id, startWeightKg)
+      }
+    })
+  }
+
+  function saveStartWeight(weightKg: number) {
+    const round = activeRound.value
+    return run(async () => {
+      if (!round) throw new Error('There is no running round.')
+      await recordStartWeight(round.id, weightKg)
     })
   }
 
@@ -143,14 +191,23 @@ export function useRound() {
     error,
     actionError,
     saving,
+    myId,
     partner,
     openRound,
+    activeRound,
     view,
     prefill,
+    myLatestWeighIn,
+    myStart,
+    myEnd,
+    partnerStart,
+    partnerEnd,
+    myFallback,
     load,
     refresh,
     propose,
     saveChanges,
-    agree
+    agree,
+    saveStartWeight
   }
 }

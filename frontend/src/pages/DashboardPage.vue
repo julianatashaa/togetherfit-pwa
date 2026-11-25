@@ -64,8 +64,8 @@
       <CheckInCountdown v-if="data.hasActiveChallenge" :next-check-in-date="nextCheckInDate" class="q-mb-md" />
 
       <q-btn
-        v-if="data.hasActiveChallenge"
-        label="Check in this week"
+        v-if="checkInOpen"
+        label="Round check-in"
         color="primary"
         class="full-width q-mb-md"
         @click="router.push({ name: 'check-in' })"
@@ -115,6 +115,18 @@ const greetingName = computed(() => profileStore.profile?.name || 'there')
 const headerPartners = computed(() => (data.value?.partners ?? []).map((p) => ({ name: p.profile.name })))
 
 const nextCheckInDate = getCurrentCheckInDate().toISOString()
+
+// The end-of-round check-in window (migration 016) is open right now.
+const checkInOpen = computed(() => {
+  const round = data.value?.round
+  return (
+    round?.status === 'active' &&
+    !!round.checkinOpensAt &&
+    !!round.endsAt &&
+    Date.now() >= new Date(round.checkinOpensAt).getTime() &&
+    Date.now() <= new Date(round.endsAt).getTime()
+  )
+})
 
 // Entry point to the Round page. (The full round display -- goal, denda,
 // countdown, check-in status -- replaces this in a later step.)
