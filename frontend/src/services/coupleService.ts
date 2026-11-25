@@ -91,3 +91,15 @@ export async function getMyPendingInvite(): Promise<CoupleInvite | null> {
 
   return data ? { code: data.code, expiresAt: data.expires_at } : null
 }
+
+// The couple's time zone (migration 016). Round times are shown in it.
+// Read-only in the app for now.
+export async function getCoupleTimezone(coupleId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('couples').select('timezone').eq('id', coupleId).maybeSingle()
+
+  if (error) {
+    throw error
+  }
+
+  return data?.timezone ?? null
+}

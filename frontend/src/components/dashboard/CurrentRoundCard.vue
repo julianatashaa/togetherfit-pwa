@@ -1,5 +1,5 @@
 <template>
-  <!-- Running round: goal, denda at stake, countdown, both partners' status -->
+  <!-- Running round: goal, penalty at stake, countdown, both partners' status -->
   <q-card v-if="round && round.status === 'active'" flat class="tf-card current-round">
     <div class="current-round__head">
       <div>
@@ -25,8 +25,8 @@
       <div class="current-round__term">
         <q-icon name="gavel" color="accent" size="20px" />
         <div>
-          <div class="current-round__muted">Denda at stake</div>
-          <div class="current-round__value">{{ round.denda }}</div>
+          <div class="current-round__muted">Penalty at stake</div>
+          <div class="current-round__value">{{ round.penalty }}</div>
         </div>
       </div>
     </div>
@@ -137,12 +137,12 @@ const compact = computed(() => {
 
   if (r?.status === 'failed') {
     const mine = r.partners.find((p) => p.userId === me)
-    return mine?.dendaDoneAt
-      ? { title: 'Round failed', hint: 'Your denda is done. Set up the next round?', action: 'See result' }
-      : { title: 'Round failed — you kena', hint: r.denda, action: 'Denda' }
+    return mine?.penaltyDoneAt
+      ? { title: 'Round failed', hint: 'Your penalty is done. Set up the next round?', action: 'See result' }
+      : { title: 'Round failed: you both owe the penalty', hint: r.penalty, action: 'Penalty' }
   }
 
-  return { title: 'No round yet', hint: 'Agree on a target and a denda together.', action: 'Set up round' }
+  return { title: 'No round yet', hint: 'Agree on a target and a penalty together.', action: 'Set up round' }
 })
 </script>
 

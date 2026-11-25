@@ -54,7 +54,7 @@
       <template v-else-if="error">
         <q-icon name="error_outline" color="negative" size="32px" />
         <div class="text-negative q-mt-sm">{{ error }}</div>
-        <q-btn flat label="Back to dashboard" color="primary" class="q-mt-md" @click="router.push('/dashboard')" />
+        <q-btn label="Try again" color="primary" class="q-mt-md" @click="load" />
       </template>
 
       <template v-else>
@@ -83,11 +83,12 @@
         v-if="!loading"
         flat
         dense
-        size="sm"
-        label="Back to dashboard"
-        color="grey-7"
+        no-caps
+        icon="sym_r_logout"
+        label="Log out"
+        color="grey-8"
         class="q-mt-lg"
-        @click="router.push('/dashboard')"
+        @click="signOut"
       />
     </q-card>
   </div>
@@ -97,17 +98,19 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePairing } from '../composables/usePairing'
+import { useAuth } from '../composables/useAuth'
+import { useLiveStore } from '../stores/live'
 import { requiredRule } from '../utils/validationRules'
 import { formatInviteCode, inviteLink } from '../utils/inviteCode'
 
 const props = defineProps<{ code?: string }>()
 
-const PARTNER_POLL_MS = 5000
 
 const router = useRouter()
+const { signOut } = useAuth()
+const liveStore = useLiveStore()
 const joinCode = ref('')
 const copied = ref<'link' | 'code' | null>(null)
-let pollTimer: ReturnType<typeof setInterval> | undefined
 
 const {
   loading,
@@ -119,6 +122,7 @@ const {
   joinError,
   load,
   checkIfPartnerJoined,
+  coupleId,
   generateInvite,
   joinWithCode
 } = usePairing()
@@ -168,18 +172,30 @@ watch(
   { immediate: true }
 )
 
-onMounted(() => {
-  load()
-  pollTimer = setInterval(checkIfPartnerJoined, PARTNER_POLL_MS)
-})
+// While waiting, the partner joining arrives live (stores/live.ts watches
+// couple_members for this couple), with a 60 s fallback check.
+watch(
+  () => (status.value === 'waiting' ? coupleId.value : null),
+  (id) => (id ? liveStore.start(id) : liveStore.stop()),
+  { immediate: true }
+)
 
-onBeforeUnmount(() => clearInterval(pollTimer))
+watch(
+  () => liveStore.tick,
+  () => checkIfPartnerJoined()
+)
+
+onMounted(load)
+
+onBeforeUnmount(() => liveStore.stop())
 </script>
 
 <style scoped lang="scss">
 .pairing-page {
   min-height: 100vh;
-  padding: 24px;
+  padding: calc(24px + env(safe-area-inset-top)) 16px 24px;
+  max-width: $tf-shell-max-width;
+  margin: 0 auto;
 
   &__card {
     width: 100%;

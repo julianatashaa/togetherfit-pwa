@@ -8,17 +8,17 @@
       </div>
       <div class="text-h5 round-result__headline">You both made it!</div>
       <div class="round-result__subtitle">
-        Each of you lost at least {{ round.targetKg }} kg. No denda this round.
+        Each of you lost at least {{ round.targetKg }} kg. No penalty this round.
       </div>
     </template>
 
-    <!-- Failed: the denda -->
+    <!-- Failed: the penalty -->
     <template v-else>
       <q-icon name="sentiment_dissatisfied" color="negative" size="40px" />
       <div class="text-h6 q-mt-sm">So close — the team didn't make it</div>
-      <div class="round-result__denda">
-        <div class="round-result__denda-label">You both kena:</div>
-        <div class="round-result__denda-text">{{ round.denda }}</div>
+      <div class="round-result__penalty">
+        <div class="round-result__penalty-label">You both owe the penalty:</div>
+        <div class="round-result__penalty-text">{{ round.penalty }}</div>
       </div>
     </template>
 
@@ -36,10 +36,10 @@
           <template v-else>No end-of-round check-in</template>
         </div>
 
-        <div v-if="round.status === 'failed'" class="round-result__denda-status">
-          <template v-if="person.dendaDoneAt">
+        <div v-if="round.status === 'failed'" class="round-result__penalty-status">
+          <template v-if="person.penaltyDoneAt">
             <q-icon name="check_circle" color="positive" size="18px" />
-            Denda done {{ formatRoundDate(person.dendaDoneAt, round.timezone) }}
+            Penalty done {{ formatRoundDate(person.penaltyDoneAt, round.timezone) }}
             <q-btn
               v-if="person.isMe"
               flat
@@ -49,20 +49,20 @@
               label="Undo"
               color="grey-7"
               :disable="saving"
-              @click="emit('denda', false)"
+              @click="emit('penalty', false)"
             />
           </template>
           <q-btn
             v-else-if="person.isMe"
-            label="Done — I did my denda"
+            label="Done, I did my penalty"
             icon="check"
             color="primary"
             no-caps
             class="full-width q-mt-xs"
             :loading="saving"
-            @click="emit('denda', true)"
+            @click="emit('penalty', true)"
           />
-          <span v-else class="round-result__muted">Denda not done yet</span>
+          <span v-else class="round-result__muted">Penalty not done yet</span>
         </div>
       </div>
     </div>
@@ -70,7 +70,7 @@
     <div class="round-result__next">
       <div class="text-subtitle2">Next round</div>
       <div class="round-result__muted">
-        Same again: {{ periodLabel(round.period) }}, lose {{ round.targetKg }} kg, denda "{{ round.denda }}".
+        Same again: {{ periodLabel(round.period) }}, lose {{ round.targetKg }} kg, penalty "{{ round.penalty }}".
         {{ partnerName }} will need to agree.
       </div>
       <q-btn label="Propose the same again" color="primary" class="full-width q-mt-sm" :loading="saving" @click="emit('same')" />
@@ -93,7 +93,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  denda: [done: boolean]
+  penalty: [done: boolean]
   same: []
   customize: []
 }>()
@@ -108,7 +108,7 @@ const people = computed(() =>
       isMe: p.userId === props.myId,
       name: p.userId === props.myId ? `${props.myName} (you)` : props.partnerName,
       result: p.result,
-      dendaDoneAt: p.dendaDoneAt,
+      penaltyDoneAt: p.penaltyDoneAt,
       start: findWeighIn(props.round, p.userId, 'start'),
       end: findWeighIn(props.round, p.userId, 'end')
     }))
@@ -187,7 +187,7 @@ function confettiStyle(n: number) {
     margin-top: 4px;
   }
 
-  &__denda {
+  &__penalty {
     width: 100%;
     margin-top: 12px;
     padding: 14px 16px;
@@ -196,13 +196,13 @@ function confettiStyle(n: number) {
     border: 1px solid rgba($negative, 0.25);
   }
 
-  &__denda-label {
+  &__penalty-label {
     font-size: 13px;
     color: $negative;
     font-weight: 600;
   }
 
-  &__denda-text {
+  &__penalty-text {
     font-size: 18px;
     font-weight: 700;
     color: $tf-text-primary;
@@ -242,7 +242,7 @@ function confettiStyle(n: number) {
     margin-top: 2px;
   }
 
-  &__denda-status {
+  &__penalty-status {
     display: flex;
     align-items: center;
     flex-wrap: wrap;

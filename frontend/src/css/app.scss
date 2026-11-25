@@ -17,11 +17,20 @@
 }
 
 body {
-  font-family: 'Inter', sans-serif;
+  font-family: $typography-font-family;
   margin: 0;
   min-height: 100vh;
   background-color: var(--tf-bg);
   color: var(--tf-text-primary);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+// Readable body text everywhere (Quasar's default body is 14px).
+.q-field__native,
+.q-field__label {
+  font-size: 16px;
 }
 
 .full-height {
@@ -33,4 +42,34 @@ body {
   border-radius: var(--tf-card-radius);
   box-shadow: var(--tf-card-shadow);
   padding: var(--tf-card-padding);
+}
+
+// Buttons: rounded, bold, at least 44px tall.
+.q-btn {
+  border-radius: 16px;
+  font-weight: 800;
+  min-height: $tf-tap-min;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.q-btn--flat.q-btn--dense,
+.q-btn--dense {
+  min-height: 36px;
+}
+
+// Visible keyboard focus.
+:focus-visible {
+  outline: 3px solid rgba($primary, 0.45);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

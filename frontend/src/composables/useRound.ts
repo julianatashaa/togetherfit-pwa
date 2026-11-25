@@ -6,7 +6,7 @@ import { getProfiles } from '../services/profileService'
 import {
   acceptRound,
   evaluateMyRounds,
-  setDendaDone,
+  setPenaltyDone,
   findWeighIn,
   getLatestRound,
   getMyLatestWeighIn,
@@ -22,14 +22,14 @@ import {
 // What the Round page should show:
 //  unpaired -- no partner yet, nothing to set up
 //  result   -- the latest round has finished (passed/failed) and no new one
-//              is being set up yet: show the outcome and the denda
+//              is being set up yet: show the outcome and the penalty
 //  setup    -- no round being negotiated or running: propose one
 //  waiting  -- I proposed (or last edited) it; partner still has to agree
-//  review   -- partner proposed it; I can agree (Setuju) or suggest changes
+//  review   -- partner proposed it; I can agree or suggest changes
 //  active   -- both agreed, round is running
 export type RoundView = 'unpaired' | 'result' | 'setup' | 'waiting' | 'review' | 'active'
 
-export const DEFAULT_SETTINGS: RoundSettings = { period: 'weekly', targetKg: 0.5, denda: '' }
+export const DEFAULT_SETTINGS: RoundSettings = { period: 'weekly', targetKg: 0.5, penalty: '' }
 
 export function useRound() {
   const authStore = useAuthStore()
@@ -70,7 +70,7 @@ export function useRound() {
   // "same again" is one tap. Falls back to sensible defaults.
   const prefill = computed<RoundSettings>(() =>
     latest.value
-      ? { period: latest.value.period, targetKg: latest.value.targetKg, denda: latest.value.denda }
+      ? { period: latest.value.period, targetKg: latest.value.targetKg, penalty: latest.value.penalty }
       : { ...DEFAULT_SETTINGS }
   )
 
@@ -178,25 +178,28 @@ export function useRound() {
     })
   }
 
-  // Setuju, optionally with my start weight. The round only starts once
+  // Agree, optionally with my start weight. The round only starts once
   // both have agreed, so the weight is recorded only if it actually started
   // (if somehow it didn't, the active screen will ask again later).
-  function agree(startWeightKg: number | null) {
+  // `reviewedVersion` is the version that was on screen when the user opened
+  // the Agree dialog. Live updates may refresh openRound meanwhile; sending
+  // the reviewed version makes the server refuse if the terms changed.
+  function agree(startWeightKg: number | null, reviewedVersion: number) {
     const round = openRound.value
     return run(async () => {
       if (!round) throw new Error('There is no proposal to agree to.')
-      await acceptRound(round.id, round.version)
+      await acceptRound(round.id, reviewedVersion)
       if (startWeightKg !== null) {
         await recordStartWeight(round.id, startWeightKg)
       }
     })
   }
 
-  function markDendaDone(done: boolean) {
+  function markPenaltyDone(done: boolean) {
     const round = finishedRound.value
     return run(async () => {
       if (!round) throw new Error('There is no finished round.')
-      await setDendaDone(round.id, done)
+      await setPenaltyDone(round.id, done)
     })
   }
 
@@ -247,7 +250,7 @@ export function useRound() {
     saveChanges,
     agree,
     saveStartWeight,
-    markDendaDone,
+    markPenaltyDone,
     proposeSameAgain,
     startNextRoundSetup,
     cancelNextRoundSetup

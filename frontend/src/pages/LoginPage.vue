@@ -1,10 +1,10 @@
 <template>
-  <AuthCard subtitle="Login to continue your weekly challenge.">
+  <AuthCard subtitle="Welcome back! Log in to keep going together.">
     <q-form @submit.prevent="handleLogin">
       <q-input v-model="email" label="Email" type="email" dense autofocus />
       <q-input v-model="password" label="Password" type="password" dense class="q-mt-md" />
 
-      <q-btn type="submit" label="Login" color="primary" class="full-width q-mt-lg" :loading="loading" />
+      <q-btn type="submit" label="Log in" color="primary" class="full-width q-mt-lg" :loading="loading" />
     </q-form>
 
     <div v-if="error" class="text-negative q-mt-md">{{ error }}</div>

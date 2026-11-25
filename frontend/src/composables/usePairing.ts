@@ -1,5 +1,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
+import { useCoupleStore } from '../stores/couple'
 import {
   getMyCoupleMembership,
   createInvite,
@@ -12,6 +14,10 @@ export type PairingStatus = 'unpaired' | 'waiting' | 'paired'
 
 export function usePairing() {
   const router = useRouter()
+  const authStore = useAuthStore()
+  const coupleStore = useCoupleStore()
+  // The user's own (solo) couple while waiting, for live updates.
+  const coupleId = ref<string | null>(null)
 
   const loading = ref(true)
   const error = ref('')
@@ -21,12 +27,20 @@ export function usePairing() {
   const joining = ref(false)
   const joinError = ref('')
 
+  // The route guard reads the couple store, so refresh it first -- otherwise
+  // it would still think we're unpaired and send us straight back here.
+  async function goHome() {
+    if (authStore.user) await coupleStore.load(authStore.user.id)
+    await router.replace({ name: 'home' })
+  }
+
   async function load() {
     loading.value = true
     error.value = ''
 
     try {
       const membership = await getMyCoupleMembership()
+      coupleId.value = membership?.coupleId ?? null
 
       if (!membership) {
         status.value = 'unpaired'
@@ -36,7 +50,7 @@ export function usePairing() {
 
       if (membership.memberUserIds.length >= 2) {
         status.value = 'paired'
-        await router.replace('/dashboard')
+        await goHome()
         return
       }
 
@@ -50,7 +64,7 @@ export function usePairing() {
   }
 
   // Quiet re-check while the inviter waits on this screen, so they move on
-  // to the dashboard by themselves once their partner joins. Errors are
+  // to Home by themselves once their partner joins. Errors are
   // ignored here -- the next tick simply tries again.
   async function checkIfPartnerJoined() {
     if (status.value !== 'waiting' || joining.value) {
@@ -62,7 +76,7 @@ export function usePairing() {
 
       if (membership && membership.memberUserIds.length >= 2) {
         status.value = 'paired'
-        await router.replace('/dashboard')
+        await goHome()
       }
     } catch {
       // try again next tick
@@ -76,6 +90,7 @@ export function usePairing() {
     try {
       invite.value = await createInvite()
       status.value = 'waiting'
+      coupleId.value = (await getMyCoupleMembership())?.coupleId ?? null
     } catch (err: any) {
       error.value = err.message || 'Unable to create an invite.'
     } finally {
@@ -89,7 +104,7 @@ export function usePairing() {
 
     try {
       await joinCoupleByCode(code.trim())
-      await router.push('/dashboard')
+      await goHome()
     } catch (err: any) {
       joinError.value = err.message || 'Unable to join with that code.'
     } finally {
@@ -107,6 +122,7 @@ export function usePairing() {
     joinError,
     load,
     checkIfPartnerJoined,
+    coupleId,
     generateInvite,
     joinWithCode
   }

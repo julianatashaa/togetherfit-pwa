@@ -1,5 +1,5 @@
 <template>
-  <div class="checkin-page flex flex-center column">
+  <div class="checkin-page">
     <q-card flat class="tf-card checkin-page__card">
       <div v-if="loading" class="checkin-page__status">
         <q-spinner color="primary" size="32px" />
@@ -80,11 +80,12 @@
         v-if="!loading"
         flat
         dense
-        size="sm"
-        label="Back to dashboard"
-        color="grey-7"
+        no-caps
+        icon="sym_r_arrow_back"
+        label="Back to round"
+        color="primary"
         class="q-mt-lg"
-        @click="goToDashboard"
+        @click="goToRound"
       />
     </q-card>
   </div>
@@ -113,7 +114,7 @@ const {
   load,
   saveStartWeight,
   submitCheckIn,
-  goToDashboard
+  goToRound
 } = useCheckIn()
 
 const windowOpen = computed(
@@ -140,8 +141,7 @@ onMounted(load)
 
 <style scoped lang="scss">
 .checkin-page {
-  min-height: 100vh;
-  padding: 24px;
+  padding-top: 4px;
 
   &__card {
     width: 100%;

@@ -29,8 +29,8 @@
     />
 
     <q-input
-      v-model="denda"
-      label="Denda (if the team fails, you both do this)"
+      v-model="penalty"
+      label="Penalty (if the team fails, you both do it)"
       dense
       maxlength="200"
       class="q-mt-md"
@@ -38,13 +38,13 @@
     />
     <div class="round-form__chips">
       <q-chip
-        v-for="idea in DENDA_IDEAS"
+        v-for="idea in PENALTY_IDEAS"
         :key="idea"
         clickable
         dense
         outline
         color="primary"
-        @click="denda = idea"
+        @click="penalty = idea"
       >
         {{ idea }}
       </q-chip>
@@ -80,11 +80,11 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-const DENDA_IDEAS = ['Belanja makan', '30 min walk', 'Pijat 15 menit', 'Cuci piring seminggu']
+const PENALTY_IDEAS = ['Treat to a meal', '30-minute walk', '15-minute massage', 'Do the dishes for a week']
 
 const period = ref<RoundPeriod>(props.initial.period)
 const target = ref(String(props.initial.targetKg))
-const denda = ref(props.initial.denda)
+const penalty = ref(props.initial.penalty)
 
 const targetRule = (val: string) => {
   const n = Number(val)
@@ -93,7 +93,7 @@ const targetRule = (val: string) => {
 const requiredTextRule = (val: string) => (val ?? '').trim().length > 0 || 'Required'
 
 function submit() {
-  emit('submit', { period: period.value, targetKg: Number(target.value), denda: denda.value.trim() })
+  emit('submit', { period: period.value, targetKg: Number(target.value), penalty: penalty.value.trim() })
 }
 </script>
 

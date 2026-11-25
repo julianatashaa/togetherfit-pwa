@@ -10,7 +10,7 @@ export function useAuth() {
   // brand-new account the route guard then sends them through onboarding
   // first, still carrying the same redirect.
   function destination(): string {
-    return safeRedirect(route.query.redirect) ?? '/dashboard'
+    return safeRedirect(route.query.redirect) ?? '/home'
   }
 
   async function signUp(email: string, password: string) {
@@ -37,7 +37,7 @@ export function useAuth() {
     try {
       await supabase.auth.signOut()
     } finally {
-      await router.push('/')
+      await router.push({ name: 'login' })
     }
   }
 

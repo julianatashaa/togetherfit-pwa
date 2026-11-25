@@ -8,13 +8,15 @@ export type PartnerResult = 'passed' | 'failed' | 'missed'
 export interface RoundSettings {
   period: RoundPeriod
   targetKg: number
-  denda: string
+  // Stored in the rounds.denda column.
+  penalty: string
 }
 
 export interface RoundPartner {
   userId: string
   agreedAt: string | null
-  dendaDoneAt: string | null
+  // round_partners.denda_done_at
+  penaltyDoneAt: string | null
   result: PartnerResult | null
 }
 
@@ -84,7 +86,7 @@ export async function getLatestRound(coupleId: string): Promise<Round | null> {
     id: data.id,
     period: data.period,
     targetKg: Number(data.target_kg),
-    denda: data.denda,
+    penalty: data.denda,
     status: data.status,
     proposedBy: data.proposed_by,
     version: data.version,
@@ -96,7 +98,7 @@ export async function getLatestRound(coupleId: string): Promise<Round | null> {
     partners: (partners.data ?? []).map((p) => ({
       userId: p.user_id,
       agreedAt: p.agreed_at,
-      dendaDoneAt: p.denda_done_at,
+      penaltyDoneAt: p.denda_done_at,
       result: p.result
     })),
     weighIns: (weighIns.data ?? []).map((w) => ({
@@ -150,7 +152,7 @@ export async function proposeRound(settings: RoundSettings): Promise<string> {
   const { data, error } = await supabase.rpc('propose_round', {
     p_period: settings.period,
     p_target_kg: settings.targetKg,
-    p_denda: settings.denda
+    p_denda: settings.penalty
   })
 
   if (error) {
@@ -165,7 +167,7 @@ export async function updateRoundProposal(roundId: string, settings: RoundSettin
     p_round_id: roundId,
     p_period: settings.period,
     p_target_kg: settings.targetKg,
-    p_denda: settings.denda
+    p_denda: settings.penalty
   })
 
   if (error) {
@@ -174,7 +176,7 @@ export async function updateRoundProposal(roundId: string, settings: RoundSettin
 }
 
 // `version` is the version the user was looking at when they tapped
-// Setuju -- the server rejects it if the proposal changed since.
+// Agree -- the server rejects it if the proposal changed since.
 export async function acceptRound(roundId: string, version: number): Promise<void> {
   const { error } = await supabase.rpc('accept_round', { p_round_id: roundId, p_version: version })
 
@@ -199,9 +201,9 @@ export async function submitEndCheckin(roundId: string, weightKg: number): Promi
   }
 }
 
-// Marks (or un-marks, after a mis-tap) the caller's own denda for a failed
-// round as done (migration 017).
-export async function setDendaDone(roundId: string, done: boolean): Promise<void> {
+// Marks (or un-marks, after a mis-tap) the caller's own penalty for a
+// failed round as done (set_denda_done, migrations 017/021).
+export async function setPenaltyDone(roundId: string, done: boolean): Promise<void> {
   const { error } = await supabase.rpc('set_denda_done', { p_round_id: roundId, p_done: done })
 
   if (error) {

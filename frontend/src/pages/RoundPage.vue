@@ -1,5 +1,5 @@
 <template>
-  <div class="round-page flex flex-center column">
+  <div class="round-page">
     <q-card flat class="tf-card round-page__card">
       <div v-if="loading" class="round-page__status">
         <q-spinner color="primary" size="32px" />
@@ -17,7 +17,7 @@
         <q-btn label="Pair with a partner" color="primary" class="full-width q-mt-md" @click="router.push({ name: 'pairing' })" />
       </template>
 
-      <!-- The round that just finished: celebration or denda -->
+      <!-- The round that just finished: celebration or penalty -->
       <template v-else-if="view === 'result' && finishedRound">
         <RoundResult
           :round="finishedRound"
@@ -25,7 +25,7 @@
           :my-name="myName"
           :partner-name="partnerName"
           :saving="saving"
-          @denda="markDendaDone"
+          @penalty="markPenaltyDone"
           @same="proposeSameAgain"
           @customize="startNextRoundSetup"
         />
@@ -57,7 +57,7 @@
       <template v-else-if="view === 'waiting' && openRound">
         <q-icon name="hourglass_top" color="primary" size="32px" />
         <div class="text-h6 q-mt-sm">Waiting for {{ partnerName }}</div>
-        <div class="round-page__subtitle">The round starts as soon as they tap Setuju.</div>
+        <div class="round-page__subtitle">The round starts as soon as they tap Agree.</div>
         <RoundTerms :settings="openRound" class="q-mt-md" />
         <q-btn flat label="Edit proposal" color="primary" class="full-width q-mt-md" @click="startEditing" />
       </template>
@@ -68,7 +68,7 @@
         <div class="text-h6 q-mt-sm">{{ partnerName }} proposed a round</div>
         <div class="round-page__subtitle">Agree to start it now, or suggest different terms.</div>
         <RoundTerms :settings="openRound" class="q-mt-md" />
-        <q-btn label="Setuju" icon="check" color="primary" class="full-width q-mt-md" :loading="saving" @click="agreeDialog = true" />
+        <q-btn label="Agree" icon="sym_r_check" color="primary" class="full-width q-mt-md" :loading="saving" @click="openAgreeDialog" />
         <q-btn flat label="Suggest changes" color="primary" class="full-width q-mt-sm" :disable="saving" @click="startEditing" />
       </template>
 
@@ -136,37 +136,27 @@
 
       <div v-if="actionError" class="text-negative q-mt-md">{{ actionError }}</div>
 
-      <!-- Setuju: also captures the start weight (optional -- can be done later) -->
+      <!-- Agree: also captures the start weight (optional -- can be done later) -->
       <q-dialog v-model="agreeDialog">
         <q-card class="tf-card round-page__dialog">
-          <div class="text-h6">Setuju — start the round</div>
+          <div class="text-h6">Agree and start the round</div>
           <div class="round-page__subtitle">
             Weigh yourself now: this is your start weight. By the end you need to have lost
             {{ openRound?.targetKg }} kg from it.
           </div>
           <WeightForm
             label="Weight right now (kg)"
-            submit-label="Setuju & start"
+            submit-label="Agree & start"
             :initial-kg="myLatestWeighIn?.weightKg"
             :saving="saving"
             class="q-mt-md"
             @submit="handleAgree"
           >
-            <q-btn flat no-caps label="Setuju — I'll weigh in later" color="primary" class="full-width q-mt-sm" :disable="saving" @click="handleAgree(null)" />
+            <q-btn flat no-caps label="Agree, I'll weigh in later" color="primary" class="full-width q-mt-sm" :disable="saving" @click="handleAgree(null)" />
           </WeightForm>
         </q-card>
       </q-dialog>
 
-      <q-btn
-        v-if="!loading"
-        flat
-        dense
-        size="sm"
-        label="Back to dashboard"
-        color="grey-7"
-        class="q-mt-lg"
-        @click="router.push('/dashboard')"
-      />
     </q-card>
   </div>
 </template>
@@ -176,6 +166,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRound } from '../composables/useRound'
 import { useProfileStore } from '../stores/profile'
+import { useLiveStore } from '../stores/live'
 import { canChangeStartWeight, type RoundSettings } from '../services/roundService'
 import { formatRoundDate, formatRoundTime } from '../utils/time'
 import RoundSettingsForm from '../components/round/RoundSettingsForm.vue'
@@ -184,17 +175,16 @@ import RoundProgress from '../components/round/RoundProgress.vue'
 import RoundResult from '../components/round/RoundResult.vue'
 import WeightForm from '../components/round/WeightForm.vue'
 
-const POLL_MS = 5000
 
 const router = useRouter()
 const profileStore = useProfileStore()
+const liveStore = useLiveStore()
 const editing = ref(false)
 const agreeDialog = ref(false)
 const showStartForm = ref(false)
 const now = ref(new Date())
 let clockTimer: ReturnType<typeof setInterval> | undefined
 const formKey = ref(0)
-let pollTimer: ReturnType<typeof setInterval> | undefined
 
 const {
   loading,
@@ -221,7 +211,7 @@ const {
   saveChanges,
   agree,
   saveStartWeight,
-  markDendaDone,
+  markPenaltyDone,
   proposeSameAgain,
   startNextRoundSetup,
   cancelNextRoundSetup
@@ -239,9 +229,21 @@ const windowOpen = computed(
     !!activeRound.value?.checkinOpensAt && now.value.getTime() >= new Date(activeRound.value.checkinOpensAt).getTime()
 )
 
+// Remember exactly which version of the terms the user is agreeing to.
+const reviewedVersion = ref<number | null>(null)
+
+function openAgreeDialog() {
+  reviewedVersion.value = openRound.value?.version ?? null
+  agreeDialog.value = true
+}
+
 async function handleAgree(weightKg: number | null) {
-  const ok = await agree(weightKg)
-  if (ok) agreeDialog.value = false
+  if (reviewedVersion.value === null) return
+  await agree(weightKg, reviewedVersion.value)
+  // Close either way: on success the round has started; on failure (e.g.
+  // "your partner just changed the proposal") the page shows the new terms
+  // and the message, and the user can review and agree again.
+  agreeDialog.value = false
 }
 
 async function handleStartWeight(weightKg: number) {
@@ -265,28 +267,31 @@ watch(view, (next, prev) => {
   if (editing.value && next !== prev) editing.value = false
 })
 
+// The partner's side arrives live (stores/live.ts): agreement, edits, start
+// weight, check-in, round closing. Forms keep what the user has typed.
+watch(
+  () => liveStore.tick,
+  () => refresh()
+)
+
+// Close the running round the moment it ends.
+watch(
+  () => activeRound.value?.endsAt ?? null,
+  (endsAt) => liveStore.closeRoundAt(endsAt),
+  { immediate: true }
+)
+
 onMounted(() => {
   load()
-  // Only poll while there's something to wait for, and not mid-edit.
-  // Keep the partner's side current (agreement, edits, start weight,
-  // check-in) -- but never while one of my own forms or dialogs is open.
-  pollTimer = setInterval(() => {
-    const myStartFormShowing = view.value === 'active' && (!myStart.value || showStartForm.value)
-    if (!editing.value && !agreeDialog.value && !myStartFormShowing) refresh()
-  }, POLL_MS)
   clockTimer = setInterval(() => (now.value = new Date()), 30000)
 })
 
-onBeforeUnmount(() => {
-  clearInterval(pollTimer)
-  clearInterval(clockTimer)
-})
+onBeforeUnmount(() => clearInterval(clockTimer))
 </script>
 
 <style scoped lang="scss">
 .round-page {
-  min-height: 100vh;
-  padding: 24px;
+  padding-top: 4px;
 
   &__card {
     width: 100%;

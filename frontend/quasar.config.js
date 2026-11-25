@@ -6,7 +6,9 @@ module.exports = function () {
 
     css: ['app.scss'],
 
-    extras: ['material-icons'],
+    // material-symbols-rounded: the app's icon style (sym_r_* names);
+    // material-icons stays for icon names not yet moved over.
+    extras: ['material-symbols-rounded', 'material-icons'],
 
     build: {
       target: {
@@ -21,6 +23,7 @@ module.exports = function () {
     },
 
     framework: {
+      iconSet: 'material-symbols-rounded',
       config: {},
       plugins: []
     },

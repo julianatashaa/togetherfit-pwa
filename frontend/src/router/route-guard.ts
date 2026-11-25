@@ -1,59 +1,33 @@
 import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
 import { isProfileComplete } from '../utils/profile'
-import { safeRedirect } from '../utils/redirect'
 import { useAuthStore } from '../stores/auth'
 import { useProfileStore } from '../stores/profile'
+import { useCoupleStore } from '../stores/couple'
+import { decideRoute, needsPairingFacts, needsProfileFacts, type UserFacts } from './routeDecision'
 
-// The original destination (e.g. an invite link) rides along in
-// `?redirect=` through login -> onboarding, so it isn't lost on the way.
-// The dashboard is the default landing page, so it's never carried.
-function carry(to: RouteLocationNormalized): { redirect?: string } {
-  return to.name === 'dashboard' ? {} : { redirect: to.fullPath }
-}
-
+// Gathers the facts the route rules need (fetching profile / pairing state
+// only when the target route asks for them), then lets decideRoute()
+// decide. The rules themselves live in routeDecision.ts.
 export async function authGuard(
   to: RouteLocationNormalized,
   _from: RouteLocationNormalized,
   next: NavigationGuardNext
 ) {
   const authStore = useAuthStore()
-  const isAuthRoute = to.name === 'login' || to.name === 'signup'
+  const facts: UserFacts = { authenticated: authStore.isAuthenticated && !!authStore.user }
 
-  if (to.meta.requiresAuth !== true) {
-    if (isAuthRoute && authStore.isAuthenticated) {
-      next(safeRedirect(to.query.redirect) ?? { name: 'dashboard' })
-      return
-    }
-    next()
-    return
-  }
-
-  if (!authStore.isAuthenticated || !authStore.user) {
-    next({ name: 'login', query: carry(to) })
-    return
-  }
-
-  const needsProfileCheck = to.meta.requiresProfile === true || to.name === 'onboarding'
-
-  if (needsProfileCheck) {
+  if (facts.authenticated && authStore.user && needsProfileFacts(to)) {
     const profileStore = useProfileStore()
+    if (!profileStore.loaded) await profileStore.loadProfile(authStore.user.id)
+    facts.onboarded = isProfileComplete(profileStore.profile)
 
-    if (!profileStore.loaded) {
-      await profileStore.loadProfile(authStore.user.id)
-    }
-
-    const hasCompletedOnboarding = isProfileComplete(profileStore.profile)
-
-    if (to.meta.requiresProfile === true && !hasCompletedOnboarding) {
-      next({ name: 'onboarding', query: carry(to) })
-      return
-    }
-
-    if (to.name === 'onboarding' && hasCompletedOnboarding) {
-      next(safeRedirect(to.query.redirect) ?? { name: 'dashboard' })
-      return
+    if (facts.onboarded && needsPairingFacts(to)) {
+      const coupleStore = useCoupleStore()
+      facts.pairing = coupleStore.loaded ? coupleStore.state : await coupleStore.load(authStore.user.id)
     }
   }
 
-  next()
+  const decision = decideRoute(to, facts)
+  if (decision === true) next()
+  else next(decision)
 }

@@ -17,8 +17,8 @@
     <div class="round-terms__row">
       <q-icon name="gavel" color="accent" size="20px" />
       <div>
-        <div class="round-terms__label">Denda if the team fails</div>
-        <div class="round-terms__value">{{ settings.denda }}</div>
+        <div class="round-terms__label">Penalty if the team fails</div>
+        <div class="round-terms__value">{{ settings.penalty }}</div>
       </div>
     </div>
   </div>

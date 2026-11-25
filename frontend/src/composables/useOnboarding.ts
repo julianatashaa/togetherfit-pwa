@@ -41,7 +41,7 @@ export function useOnboarding() {
 
     profileStore.setProfile(profile)
     // e.g. back to the /join/:code invite link that started the signup
-    await router.push(safeRedirect(route.query.redirect) ?? '/dashboard')
+    await router.push(safeRedirect(route.query.redirect) ?? '/home')
   }
 
   return { completeOnboarding }

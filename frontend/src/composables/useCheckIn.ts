@@ -101,8 +101,8 @@ export function useCheckIn() {
   const saveStartWeight = (weightKg: number) => act((id) => recordStartWeight(id, weightKg))
   const submitCheckIn = (weightKg: number) => act((id) => submitEndCheckin(id, weightKg))
 
-  async function goToDashboard() {
-    await router.push('/dashboard')
+  async function goToRound() {
+    await router.push({ name: 'round' })
   }
 
   return {
@@ -118,6 +118,6 @@ export function useCheckIn() {
     load,
     saveStartWeight,
     submitCheckIn,
-    goToDashboard
+    goToRound
   }
 }
