@@ -1,0 +1,11 @@
+{
+  "name": "togetherfit-pwa",
+  "private": true,
+  "description": "Repo-level scripts. The app itself lives in frontend/ (see README).",
+  "scripts": {
+    "test:db": "node database/tests/run.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.2.17"
+  }
+}
