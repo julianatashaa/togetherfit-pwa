@@ -83,6 +83,12 @@ export async function mockSupabase(page, fixture) {
     const json = (status, body) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
+    // Simulate a slow or broken backend for the requests a screen makes
+    // after it has opened (paths matched by substring).
+    const hits = (list) => (list ?? []).some((part) => url.pathname.includes(part))
+    if (hits(fixture.delayPaths)) await new Promise((r) => setTimeout(r, 60000))
+    if (hits(fixture.failPaths)) return json(500, { code: 'XX000', message: 'internal server error: connection reset' })
+
     if (url.pathname.startsWith('/auth/v1/user')) return json(200, fixture.user)
     if (url.pathname.startsWith('/auth/v1/')) return json(200, {})
 

@@ -75,7 +75,7 @@ for (const sc of scenarios()) {
     timezoneId: 'Asia/Kuala_Lumpur'
   })
   const page = await context.newPage()
-  await page.clock.setFixedTime(new Date(NOW))
+  await page.clock.setFixedTime(new Date(sc.now ?? NOW))
   await mockSupabase(page, sc)
 
   const errors = []
@@ -87,9 +87,15 @@ for (const sc of scenarios()) {
       [`sb-${projectRef}-auth-token`, JSON.stringify(session)]
     )
   }
+  if (sc.storage) {
+    await page.addInitScript((pairs) => {
+      for (const [k, v] of Object.entries(pairs)) window.localStorage.setItem(k, v)
+    }, sc.storage)
+  }
 
   try {
-    await page.goto(`${BASE}${sc.path}`, { waitUntil: 'networkidle' })
+    await page.goto(`${BASE}${sc.path}`, { waitUntil: sc.delayPaths ? 'domcontentloaded' : 'networkidle' })
+    if (sc.actions) await sc.actions(page)
     await page.waitForSelector(sc.waitFor, { timeout: 15000 })
     await page.waitForTimeout(400) // fonts / icons settle
     // A full-page capture would draw the sticky header/tab bar mid-page;
