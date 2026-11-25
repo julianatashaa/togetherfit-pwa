@@ -3,7 +3,8 @@
   "private": true,
   "description": "Repo-level scripts. The app itself lives in frontend/ (see README).",
   "scripts": {
-    "test:db": "node database/tests/run.mjs"
+    "test:db": "node database/tests/run.mjs",
+    "build:setup-sql": "node database/build-setup-sql.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.2.17"

@@ -127,3 +127,50 @@ npm run dev
 
 - Supabase Auth and all data access happen directly in the frontend.
 - RLS is enabled on every table; most write access (creating couples, challenges, weight check-ins beyond what's built so far) is intentionally locked down until the corresponding feature is built.
+
+## Development workflow
+
+### Migrations
+
+- Files live in `database/migrations/`, numbered `NNN_name.sql`, applied **in order** in the Supabase SQL Editor (with nothing selected, so the whole file runs). Never edit a migration that has already been applied — add a new one.
+- Since `019`, every migration **ends by recording itself**:
+  ```sql
+  insert into schema_migrations (version, name) values ('NNN', 'NNN_name')
+  on conflict (version) do nothing;
+  ```
+- Check a project is up to date (read-only):
+  ```bash
+  cd frontend
+  npm run check:migrations            # the app's project (frontend/.env)
+  npm run check:migrations -- --test  # the test project
+  ```
+
+### Tests
+
+| Command | What it covers | Needs |
+|---|---|---|
+| `npm run test:db` (repo root) | All migrations in an in-process Postgres: pairing, rounds, check-ins and evaluation, denda, the weight timeline's RLS, migration tracking. Can fast-forward time, so it covers rounds ending. | Nothing (no network, no Docker) |
+| `cd frontend && npm run verify:live` | The same RPCs the app calls, against a real **test** Supabase project. | `frontend/.env.test.local` (see below) |
+| `cd frontend && npm run typecheck` / `npx vue-tsc --noEmit` / `npm run build` | Types and templates. | Nothing |
+
+**Test Supabase project.** `verify:live` signs up throwaway `tf-verify-…@example.com` accounts, so it runs against a *separate* project and refuses the app's real one (unless `--allow-prod` is passed):
+
+1. Create a second project at [supabase.com/dashboard](https://supabase.com/dashboard) (free tier is fine), with the same Auth settings as in step 1 above (email enabled, "Confirm email" off).
+2. Paste **`database/setup_fresh.sql`** into its SQL Editor and run it once — it contains every migration in order (regenerate it with `npm run build:setup-sql` after adding a migration). It refuses to run on a database that already has TogetherFit tables, but still: **never paste it into the real project.** Then check with `npm run check:migrations -- --test`.
+3. Copy `frontend/.env.test.example` to `frontend/.env.test.local` and fill in the test project's URL and **anon public** key. The file is git-ignored; never put the service_role key in it.
+
+### Database types
+
+`frontend/src/types/supabase.ts` is generated from the live schema — don't edit it by hand. After each migration:
+
+```bash
+cd frontend
+npm run gen:types
+```
+
+This needs a Supabase personal access token (Account → Access Tokens) in `frontend/.env.local` (git-ignored) as `SUPABASE_ACCESS_TOKEN=…`.
+
+### Secrets
+
+- The frontend bundle may only ever contain the project URL and the **anon** key (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Vite only exposes `VITE_`-prefixed variables, and `quasar.config.js` passes no others, so `SUPABASE_ACCESS_TOKEN` (and `backend/.env`'s service key) can't reach the browser.
+- `cd frontend && npm run build && npm run check:bundle` scans the build for personal access tokens, service_role keys and server-only variable names, and fails if it finds any.

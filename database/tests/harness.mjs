@@ -3,13 +3,13 @@
 // exposes helpers to run SQL as a given authenticated user (RLS enforced).
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync, readdirSync } from 'fs'
-import { dirname, join } from 'path'
+import { dirname, isAbsolute, join } from 'path'
 import { fileURLToPath } from 'url'
 
 // database/tests/ -> database/migrations/
 const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations')
 
-const SHIM = `
+export const SHIM_SQL = `
 create role anon nologin;
 create role authenticated nologin;
 
@@ -52,18 +52,18 @@ alter default privileges in schema public grant execute on functions to anon, au
 // pgcrypto isn't available in PGlite; migration 001 runs
 // "create extension if not exists pgcrypto", which on Supabase is a no-op
 // (already installed in extensions). Strip just that statement.
-function prepare(sql) {
+export function prepare(sql) {
   return sql.replace(/create extension if not exists pgcrypto;/gi, '-- (pgcrypto provided by shim)')
 }
 
 export async function createDb({ upTo = 999, extra = [] } = {}) {
   const db = new PGlite()
-  await db.exec(SHIM)
+  await db.exec(SHIM_SQL)
   const files = readdirSync(MIGRATIONS)
     .filter((f) => /^\d{3}_.*\.sql$/.test(f) && Number(f.slice(0, 3)) <= upTo)
     .sort()
   for (const f of [...files, ...extra]) {
-    const path = f.includes('/') ? f : join(MIGRATIONS, f)
+    const path = isAbsolute(f) ? f : join(MIGRATIONS, f)
     try {
       await db.exec(prepare(readFileSync(path, 'utf8')))
     } catch (err) {
