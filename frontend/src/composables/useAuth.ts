@@ -14,7 +14,14 @@ export function useAuth() {
   }
 
   async function signUp(email: string, password: string) {
-    const { error } = await supabase.auth.signUp({ email, password })
+    // Any email Supabase sends (e.g. if "Confirm email" is turned on later)
+    // links back to wherever the app is running -- the Vercel address in
+    // production, localhost in development -- never a hard-coded host.
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: `${window.location.origin}/login` }
+    })
 
     if (error) {
       throw error

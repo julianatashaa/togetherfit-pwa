@@ -184,3 +184,10 @@ This needs a Supabase personal access token (Account → Access Tokens) in `fron
 - **Check it:** `npm run check:pwa` runs the real service worker in a browser (manifest, icons, network-first, offline, offline page, nothing from Supabase cached). `npm run check:bundle` scans for secrets.
 - **Icons:** generated from the logo by `node scripts/make-icons.mjs`.
 - **Hosting:** must be served over HTTPS (localhost is fine for testing), with every unknown path falling back to `index.html` (history-mode routing). Serve `sw.js` with `Cache-Control: no-cache` so updates are picked up.
+
+### Deploying (Vercel)
+
+- Vercel project **Root Directory: `frontend`**. `frontend/vercel.json` sets the build (`npm run build` → `dist/pwa`), the history-mode rewrite (so `/join/<code>` works on refresh) and cache headers (`sw.js`, `manifest.json`, `index.html`: no-cache; hashed `/assets/*`: one year).
+- Environment variables (public only): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Never the service_role key or `SUPABASE_ACCESS_TOKEN`.
+- Before deploying: `cd frontend && npm run build && npm run check:bundle && npm run check:vercel && npm run check:pwa`.
+- Supabase → Authentication → URL Configuration: Site URL = the Vercel address; Redirect URLs include it and `http://localhost:8081/**`.

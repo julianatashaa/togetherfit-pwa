@@ -16,7 +16,8 @@
     "test:ui": "npx -y tsx@4.19.2 scripts/test-ui-logic.ts && npx -y tsx@4.19.2 scripts/test-route-decision.ts",
     "build:spa": "quasar build",
     "dev:pwa": "quasar dev -m pwa",
-    "check:pwa": "node scripts/check-pwa.mjs"
+    "check:pwa": "node scripts/check-pwa.mjs",
+    "check:vercel": "node scripts/check-vercel.mjs"
   },
   "dependencies": {
     "@quasar/extras": "^1.0.0",
