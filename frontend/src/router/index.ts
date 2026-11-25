@@ -4,6 +4,7 @@ import SignupPage from '../pages/SignupPage.vue'
 import OnboardingPage from '../pages/OnboardingPage.vue'
 import DashboardPage from '../pages/DashboardPage.vue'
 import CheckInPage from '../pages/CheckInPage.vue'
+import PairingPage from '../pages/PairingPage.vue'
 import { authGuard } from './route-guard'
 
 export const routes: RouteRecordRaw[] = [
@@ -33,6 +34,19 @@ export const routes: RouteRecordRaw[] = [
     path: '/check-in',
     name: 'check-in',
     component: CheckInPage,
+    meta: { requiresAuth: true, requiresProfile: true }
+  },
+  {
+    path: '/pair',
+    name: 'pairing',
+    component: PairingPage,
+    meta: { requiresAuth: true, requiresProfile: true }
+  },
+  {
+    path: '/join/:code',
+    name: 'join',
+    component: PairingPage,
+    props: true,
     meta: { requiresAuth: true, requiresProfile: true }
   }
 ]

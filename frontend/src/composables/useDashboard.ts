@@ -59,7 +59,13 @@ export function useDashboard() {
         getAchievementsWithStatus(userId)
       ])
 
-      const sortedProfiles = [...profiles].sort((a) => (a.id === userId ? -1 : 1))
+      // Current user first, partner second. (A comparator that only looks
+      // at one argument isn't a valid sort order, so the result used to
+      // depend on the order rows came back from the database.)
+      const sortedProfiles = [
+        ...profiles.filter((p) => p.id === userId),
+        ...profiles.filter((p) => p.id !== userId)
+      ]
 
       if (!challenge) {
         data.value = {

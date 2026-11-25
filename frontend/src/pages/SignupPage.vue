@@ -18,16 +18,19 @@
 
     <div class="auth-switch q-mt-md">
       Already have an account?
-      <router-link to="/">Log in</router-link>
+      <router-link :to="{ name: 'login', query: redirectQuery(route.query) }">Log in</router-link>
     </div>
   </AuthCard>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
+import { redirectQuery } from '../utils/redirect'
 import AuthCard from '../components/auth/AuthCard.vue'
 
+const route = useRoute()
 const email = ref('')
 const password = ref('')
 const error = ref('')

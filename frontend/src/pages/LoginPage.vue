@@ -11,16 +11,19 @@
 
     <div class="auth-switch q-mt-md">
       Don't have an account?
-      <router-link to="/signup">Sign up</router-link>
+      <router-link :to="{ name: 'signup', query: redirectQuery(route.query) }">Sign up</router-link>
     </div>
   </AuthCard>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
+import { redirectQuery } from '../utils/redirect'
 import AuthCard from '../components/auth/AuthCard.vue'
 
+const route = useRoute()
 const email = ref('')
 const password = ref('')
 const error = ref('')

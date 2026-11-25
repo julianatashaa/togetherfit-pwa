@@ -1,4 +1,5 @@
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { safeRedirect } from '../utils/redirect'
 import { useAuthStore } from '../stores/auth'
 import { useProfileStore } from '../stores/profile'
 import { completeProfile } from '../services/profileService'
@@ -13,6 +14,7 @@ export interface OnboardingInput {
 
 export function useOnboarding() {
   const router = useRouter()
+  const route = useRoute()
   const authStore = useAuthStore()
   const profileStore = useProfileStore()
 
@@ -38,7 +40,8 @@ export function useOnboarding() {
     })
 
     profileStore.setProfile(profile)
-    await router.push('/dashboard')
+    // e.g. back to the /join/:code invite link that started the signup
+    await router.push(safeRedirect(route.query.redirect) ?? '/dashboard')
   }
 
   return { completeOnboarding }

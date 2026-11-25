@@ -1,8 +1,17 @@
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { supabase } from './useSupabase'
+import { safeRedirect } from '../utils/redirect'
 
 export function useAuth() {
   const router = useRouter()
+  const route = useRoute()
+
+  // Honour ?redirect= (e.g. an invite link opened while logged out). For a
+  // brand-new account the route guard then sends them through onboarding
+  // first, still carrying the same redirect.
+  function destination(): string {
+    return safeRedirect(route.query.redirect) ?? '/dashboard'
+  }
 
   async function signUp(email: string, password: string) {
     const { error } = await supabase.auth.signUp({ email, password })
@@ -11,7 +20,7 @@ export function useAuth() {
       throw error
     }
 
-    await router.push('/dashboard')
+    await router.push(destination())
   }
 
   async function signIn(email: string, password: string) {
@@ -21,7 +30,7 @@ export function useAuth() {
       throw error
     }
 
-    await router.push('/dashboard')
+    await router.push(destination())
   }
 
   async function signOut() {

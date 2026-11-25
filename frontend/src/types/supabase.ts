@@ -143,6 +143,23 @@ export interface Database {
         Update: Record<string, never>
         Relationships: []
       }
+      couple_invites: {
+        Row: {
+          id: string
+          code: string
+          couple_id: string
+          created_by: string
+          used_by: string | null
+          used_at: string | null
+          expires_at: string
+          created_at: string
+        }
+        // Only ever written by create_couple_invite() / join_couple_by_code()
+        // (both security definer) -- there is no client insert/update policy.
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: []
+      }
       user_achievements: {
         Row: {
           id: string
@@ -186,6 +203,15 @@ export interface Database {
         Relationships: []
       }
     }
-    Functions: Record<string, never>
+    Functions: {
+      create_couple_invite: {
+        Args: Record<string, never>
+        Returns: { code: string; expires_at: string }[]
+      }
+      join_couple_by_code: {
+        Args: { p_code: string }
+        Returns: { couple_id: string }[]
+      }
+    }
   }
 }

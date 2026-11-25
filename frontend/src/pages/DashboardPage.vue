@@ -15,6 +15,17 @@
 
       <div v-if="!data.hasCouple" class="tf-card dashboard-page__empty q-mb-md">
         You're not paired with a partner yet. Once you are, their progress will show up here too.
+        <q-btn
+          label="Pair with a partner"
+          color="primary"
+          class="q-mt-sm"
+          @click="router.push({ name: 'pairing' })"
+        />
+      </div>
+
+      <div v-else-if="data.partners.length < 2" class="tf-card dashboard-page__empty q-mb-md">
+        Waiting for your partner to join.
+        <q-btn label="View invite code" color="primary" class="q-mt-sm" @click="router.push({ name: 'pairing' })" />
       </div>
 
       <div v-else-if="!data.hasActiveChallenge" class="tf-card dashboard-page__empty q-mb-md">

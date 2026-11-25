@@ -1,0 +1,113 @@
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import {
+  getMyCoupleMembership,
+  createInvite,
+  joinCoupleByCode,
+  getMyPendingInvite,
+  type CoupleInvite
+} from '../services/coupleService'
+
+export type PairingStatus = 'unpaired' | 'waiting' | 'paired'
+
+export function usePairing() {
+  const router = useRouter()
+
+  const loading = ref(true)
+  const error = ref('')
+  const status = ref<PairingStatus>('unpaired')
+  const invite = ref<CoupleInvite | null>(null)
+  const creating = ref(false)
+  const joining = ref(false)
+  const joinError = ref('')
+
+  async function load() {
+    loading.value = true
+    error.value = ''
+
+    try {
+      const membership = await getMyCoupleMembership()
+
+      if (!membership) {
+        status.value = 'unpaired'
+        invite.value = null
+        return
+      }
+
+      if (membership.memberUserIds.length >= 2) {
+        status.value = 'paired'
+        await router.replace('/dashboard')
+        return
+      }
+
+      status.value = 'waiting'
+      invite.value = await getMyPendingInvite()
+    } catch (err: any) {
+      error.value = err.message || 'Unable to load pairing status.'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // Quiet re-check while the inviter waits on this screen, so they move on
+  // to the dashboard by themselves once their partner joins. Errors are
+  // ignored here -- the next tick simply tries again.
+  async function checkIfPartnerJoined() {
+    if (status.value !== 'waiting' || joining.value) {
+      return
+    }
+
+    try {
+      const membership = await getMyCoupleMembership()
+
+      if (membership && membership.memberUserIds.length >= 2) {
+        status.value = 'paired'
+        await router.replace('/dashboard')
+      }
+    } catch {
+      // try again next tick
+    }
+  }
+
+  async function generateInvite() {
+    creating.value = true
+    error.value = ''
+
+    try {
+      invite.value = await createInvite()
+      status.value = 'waiting'
+    } catch (err: any) {
+      error.value = err.message || 'Unable to create an invite.'
+    } finally {
+      creating.value = false
+    }
+  }
+
+  async function joinWithCode(code: string) {
+    joinError.value = ''
+    joining.value = true
+
+    try {
+      await joinCoupleByCode(code.trim())
+      await router.push('/dashboard')
+    } catch (err: any) {
+      joinError.value = err.message || 'Unable to join with that code.'
+    } finally {
+      joining.value = false
+    }
+  }
+
+  return {
+    loading,
+    error,
+    status,
+    invite,
+    creating,
+    joining,
+    joinError,
+    load,
+    checkIfPartnerJoined,
+    generateInvite,
+    joinWithCode
+  }
+}
