@@ -4,17 +4,17 @@
 
     <div class="row record-card__stats">
       <div class="col-4 record-card__stat">
-        <q-icon name="emoji_events" color="secondary" size="24px" />
+        <q-icon aria-hidden="true" name="sym_r_emoji_events" color="secondary" size="24px" />
         <div class="record-card__value">{{ record.passed }}</div>
         <div class="record-card__label">Rounds passed</div>
       </div>
       <div class="col-4 record-card__stat">
-        <q-icon name="local_fire_department" :color="record.passStreak > 0 ? 'accent' : 'grey-5'" size="24px" />
+        <q-icon aria-hidden="true" name="sym_r_local_fire_department" :color="record.passStreak > 0 ? 'accent' : 'grey-5'" size="24px" />
         <div class="record-card__value">{{ record.passStreak }}</div>
         <div class="record-card__label">Passed in a row</div>
       </div>
       <div class="col-4 record-card__stat">
-        <q-icon name="gavel" :color="record.failed > 0 ? 'negative' : 'grey-5'" size="24px" />
+        <q-icon aria-hidden="true" name="sym_r_gavel" :color="record.failed > 0 ? 'negative' : 'grey-5'" size="24px" />
         <div class="record-card__value">{{ record.failed }}</div>
         <div class="record-card__label">Rounds failed</div>
       </div>

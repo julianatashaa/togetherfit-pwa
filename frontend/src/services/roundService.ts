@@ -255,3 +255,57 @@ export function canChangeStartWeight(round: Round, now: Date = new Date()): bool
 export function periodLabel(period: RoundPeriod): string {
   return period === 'weekly' ? '1 week' : '1 month'
 }
+
+// Finished rounds (passed/failed), newest first, each with both partners'
+// results, penalty status and weigh-ins -- for the History list.
+export async function getRoundHistory(coupleId: string): Promise<Round[]> {
+  const [rounds, couple] = await Promise.all([
+    supabase
+      .from('rounds')
+      .select(ROUND_COLUMNS)
+      .eq('couple_id', coupleId)
+      .in('status', ['passed', 'failed'])
+      .order('ends_at', { ascending: false }),
+    supabase.from('couples').select('timezone').eq('id', coupleId).maybeSingle()
+  ])
+
+  if (rounds.error) throw rounds.error
+  if (couple.error) throw couple.error
+  if (!rounds.data?.length) return []
+
+  const ids = rounds.data.map((r) => r.id)
+  const [partners, weighIns] = await Promise.all([
+    supabase.from('round_partners').select('round_id, user_id, agreed_at, denda_done_at, result').in('round_id', ids),
+    supabase.from('round_weigh_ins').select('round_id, user_id, kind, weight_kg, source, weighed_at').in('round_id', ids)
+  ])
+
+  if (partners.error) throw partners.error
+  if (weighIns.error) throw weighIns.error
+
+  return rounds.data.map((data) => ({
+    id: data.id,
+    period: data.period,
+    targetKg: Number(data.target_kg),
+    penalty: data.denda,
+    status: data.status,
+    proposedBy: data.proposed_by,
+    version: data.version,
+    startsAt: data.starts_at,
+    endsAt: data.ends_at,
+    checkinOpensAt: data.checkin_opens_at,
+    createdAt: data.created_at,
+    timezone: couple.data?.timezone || DEFAULT_TIMEZONE,
+    partners: (partners.data ?? [])
+      .filter((p) => p.round_id === data.id)
+      .map((p) => ({ userId: p.user_id, agreedAt: p.agreed_at, penaltyDoneAt: p.denda_done_at, result: p.result })),
+    weighIns: (weighIns.data ?? [])
+      .filter((w) => w.round_id === data.id)
+      .map((w) => ({
+        userId: w.user_id,
+        kind: w.kind,
+        weightKg: Number(w.weight_kg),
+        source: w.source,
+        weighedAt: w.weighed_at
+      }))
+  }))
+}

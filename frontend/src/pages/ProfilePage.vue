@@ -40,7 +40,23 @@
       </div>
     </section>
 
-    <p class="profile-page__muted profile-page__soon">Editing your name, photo and goal is coming in the next update.</p>
+    <q-btn
+      no-caps
+      icon="sym_r_edit"
+      label="Edit profile"
+      color="primary"
+      class="full-width"
+      :to="{ name: 'profile-edit' }"
+    />
+
+    <router-link :to="{ name: 'achievements' }" class="tf-card profile-page__ach">
+      <q-icon name="sym_r_military_tech" size="26px" color="accent" aria-hidden="true" />
+      <span class="profile-page__ach-text">
+        <span class="profile-page__value">Achievements</span>
+        <span class="profile-page__muted">See what you've unlocked</span>
+      </span>
+      <q-icon name="sym_r_chevron_right" size="24px" aria-hidden="true" />
+    </router-link>
 
     <q-btn
       outline
@@ -159,8 +175,19 @@ onMounted(async () => {
     color: $tf-text-secondary;
   }
 
-  &__soon {
-    margin: 0 4px;
+  &__ach {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 64px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  &__ach-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
 }
 </style>

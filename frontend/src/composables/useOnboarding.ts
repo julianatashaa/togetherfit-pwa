@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/auth'
 import { useProfileStore } from '../stores/profile'
 import { completeProfile } from '../services/profileService'
 import { uploadAvatar } from '../services/avatarService'
+import { FriendlyError } from '../utils/friendlyError'
 
 export interface OnboardingInput {
   name: string
@@ -22,7 +23,7 @@ export function useOnboarding() {
     const userId = authStore.user?.id
 
     if (!userId) {
-      throw new Error('You must be signed in to complete onboarding.')
+      throw new FriendlyError('You must be signed in to complete onboarding.')
     }
 
     let avatarUrl: string | undefined
@@ -40,9 +41,14 @@ export function useOnboarding() {
     })
 
     profileStore.setProfile(profile)
-    // e.g. back to the /join/:code invite link that started the signup
-    await router.push(safeRedirect(route.query.redirect) ?? '/home')
   }
 
-  return { completeOnboarding }
+  // After the "You're all set" step: back to the invite link that started
+  // the sign-up if there was one, otherwise on to pairing (the route guard
+  // sends an already-paired user to Home).
+  async function continueAfterOnboarding() {
+    await router.push(safeRedirect(route.query.redirect) ?? { name: 'pairing' })
+  }
+
+  return { completeOnboarding, continueAfterOnboarding }
 }

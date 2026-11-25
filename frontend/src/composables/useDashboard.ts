@@ -6,6 +6,7 @@ import { getProfiles } from '../services/profileService'
 import { getAchievementsWithStatus, type AchievementStatus } from '../services/achievementService'
 import { evaluateMyRounds, getLatestRound, getRoundRecord, type Round, type RoundRecord } from '../services/roundService'
 import { getLatestWeights } from '../services/weightTimelineService'
+import { friendlyError, FriendlyError } from '../utils/friendlyError'
 
 export interface PartnerProgress {
   profile: UserProfile
@@ -42,7 +43,7 @@ export function useDashboard() {
       const userId = authStore.user?.id
 
       if (!userId) {
-        throw new Error('Not signed in.')
+        throw new FriendlyError('Not signed in.')
       }
 
       const membership = await getMyCoupleMembership()
@@ -82,7 +83,7 @@ export function useDashboard() {
         record
       }
     } catch (err: any) {
-      error.value = err.message || 'Unable to load dashboard data.'
+      error.value = friendlyError(err, "We couldn't load your home screen. Check your connection and try again.")
     } finally {
       loading.value = false
     }

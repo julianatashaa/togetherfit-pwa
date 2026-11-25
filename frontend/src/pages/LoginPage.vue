@@ -17,6 +17,7 @@
 </template>
 
 <script setup lang="ts">
+import { friendlyError } from '../utils/friendlyError'
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
@@ -38,7 +39,7 @@ async function handleLogin() {
   try {
     await signIn(email.value, password.value)
   } catch (err: any) {
-    error.value = err.message || 'Unable to sign in.'
+    error.value = friendlyError(err, "We couldn't log you in. Please try again.")
   } finally {
     loading.value = false
   }

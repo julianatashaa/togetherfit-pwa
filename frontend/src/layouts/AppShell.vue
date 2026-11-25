@@ -7,8 +7,8 @@
         round
         icon="sym_r_arrow_back"
         color="dark"
-        :aria-label="`Back to ${route.meta.backTo}`"
-        @click="router.push({ name: route.meta.backTo })"
+        aria-label="Back"
+        @click="goBack"
       />
       <router-link v-else :to="{ name: 'home' }" class="app-shell__brand" aria-label="TogetherFit home">
         <span class="app-shell__logo" aria-hidden="true"><q-icon name="sym_r_favorite" size="20px" /></span>
@@ -64,6 +64,13 @@ const authStore = useAuthStore()
 const profileStore = useProfileStore()
 const coupleStore = useCoupleStore()
 const liveStore = useLiveStore()
+
+// Back = where the user came from (e.g. Achievements opened from Home);
+// straight to the parent screen when there's no in-app history.
+function goBack() {
+  if (window.history.state?.back) router.back()
+  else if (route.meta.backTo) router.push({ name: route.meta.backTo })
+}
 
 // Live updates for as long as the app shell is up (i.e. while paired).
 watch(

@@ -1,14 +1,25 @@
 <template>
   <div class="round-page">
     <q-card flat class="tf-card round-page__card">
-      <div v-if="loading" class="round-page__status">
-        <q-spinner color="primary" size="32px" />
+      <!-- Outside the v-if chain below on purpose: it shows alongside a view. -->
+      <RoundSteps
+        v-if="!loading && !error && trackedRound && view !== 'setup' && !editing"
+        :round="trackedRound"
+        :now="now"
+        class="round-page__steps"
+      />
+
+      <div v-if="loading" class="round-page__skeleton" role="status" aria-label="Loading the round">
+        <q-skeleton type="circle" size="32px" />
+        <q-skeleton type="text" width="70%" height="30px" />
+        <q-skeleton height="120px" class="full-width" />
+        <q-skeleton type="QBtn" class="full-width" height="52px" />
       </div>
 
       <template v-else-if="error">
-        <q-icon name="error_outline" color="negative" size="32px" />
-        <div class="text-negative q-mt-sm">{{ error }}</div>
-        <q-btn flat label="Retry" color="primary" class="q-mt-md" @click="load" />
+        <q-icon name="sym_r_cloud_off" color="negative" size="36px" aria-hidden="true" />
+        <p class="q-mt-sm q-mb-none" role="alert">{{ error }}</p>
+        <q-btn label="Try again" icon="sym_r_refresh" no-caps color="primary" class="q-mt-md" @click="load" />
       </template>
 
       <template v-else-if="view === 'unpaired'">
@@ -24,6 +35,8 @@
           :my-id="myId"
           :my-name="myName"
           :partner-name="partnerName"
+          :my-photo="profileStore.profile?.avatarUrl"
+          :partner-photo="partner?.avatarUrl"
           :saving="saving"
           @penalty="markPenaltyDone"
           @same="proposeSameAgain"
@@ -55,16 +68,16 @@
 
       <!-- I proposed it; waiting on my partner -->
       <template v-else-if="view === 'waiting' && openRound">
-        <q-icon name="hourglass_top" color="primary" size="32px" />
+        <q-icon name="sym_r_hourglass_top" color="primary" size="36px" aria-hidden="true" />
         <div class="text-h6 q-mt-sm">Waiting for {{ partnerName }}</div>
         <div class="round-page__subtitle">The round starts as soon as they tap Agree.</div>
         <RoundTerms :settings="openRound" class="q-mt-md" />
-        <q-btn flat label="Edit proposal" color="primary" class="full-width q-mt-md" @click="startEditing" />
+        <q-btn label="Edit proposal" icon="sym_r_edit" outline no-caps color="primary" class="full-width q-mt-md" @click="startEditing" />
       </template>
 
       <!-- Partner proposed it; my turn to agree or counter -->
       <template v-else-if="view === 'review' && openRound">
-        <q-icon name="handshake" color="primary" size="32px" />
+        <q-icon name="sym_r_handshake" color="primary" size="36px" aria-hidden="true" />
         <div class="text-h6 q-mt-sm">{{ partnerName }} proposed a round</div>
         <div class="round-page__subtitle">Agree to start it now, or suggest different terms.</div>
         <RoundTerms :settings="openRound" class="q-mt-md" />
@@ -74,7 +87,7 @@
 
       <!-- Running -->
       <template v-else-if="view === 'active' && activeRound">
-        <q-icon name="flag" color="secondary" size="32px" />
+        <q-icon name="sym_r_flag" color="secondary" size="36px" aria-hidden="true" />
         <div class="text-h6 q-mt-sm">Round in progress</div>
         <div class="round-page__subtitle">Started {{ formatRoundTime(activeRound.startsAt!, activeRound.timezone) }}</div>
 
@@ -102,16 +115,16 @@
             </template>
             <template v-else>You'll need it before your end-of-round check-in.</template>
           </div>
-          <WeightForm
-            label="Weight right now (kg)"
+          <BigWeightInput
+            label="Your weight right now"
             submit-label="Save start weight"
             :initial-kg="myStart?.weightKg ?? myLatestWeighIn?.weightKg"
             :saving="saving"
             class="q-mt-sm"
             @submit="handleStartWeight"
           >
-            <q-btn v-if="myStart" flat label="Cancel" color="grey-7" class="full-width q-mt-sm" @click="showStartForm = false" />
-          </WeightForm>
+            <q-btn v-if="myStart" flat no-caps label="Cancel" color="grey-8" class="full-width" @click="showStartForm = false" />
+          </BigWeightInput>
         </div>
         <q-btn
           v-else-if="!myEnd && canChangeStartWeight(activeRound, now)"
@@ -127,7 +140,7 @@
         <q-btn
           v-if="windowOpen"
           :label="myEnd ? 'Update my check-in' : 'Check in now'"
-          icon="monitor_weight"
+          icon="sym_r_monitor_weight"
           color="primary"
           class="full-width q-mt-md"
           @click="router.push({ name: 'check-in' })"
@@ -144,16 +157,16 @@
             Weigh yourself now: this is your start weight. By the end you need to have lost
             {{ openRound?.targetKg }} kg from it.
           </div>
-          <WeightForm
-            label="Weight right now (kg)"
+          <BigWeightInput
+            label="Your weight right now"
             submit-label="Agree & start"
             :initial-kg="myLatestWeighIn?.weightKg"
             :saving="saving"
             class="q-mt-md"
             @submit="handleAgree"
           >
-            <q-btn flat no-caps label="Agree, I'll weigh in later" color="primary" class="full-width q-mt-sm" :disable="saving" @click="handleAgree(null)" />
-          </WeightForm>
+            <q-btn flat no-caps label="Agree, I'll weigh in later" color="primary" class="full-width" :disable="saving" @click="handleAgree(null)" />
+          </BigWeightInput>
         </q-card>
       </q-dialog>
 
@@ -173,7 +186,9 @@ import RoundSettingsForm from '../components/round/RoundSettingsForm.vue'
 import RoundTerms from '../components/round/RoundTerms.vue'
 import RoundProgress from '../components/round/RoundProgress.vue'
 import RoundResult from '../components/round/RoundResult.vue'
-import WeightForm from '../components/round/WeightForm.vue'
+import BigWeightInput from '../components/round/BigWeightInput.vue'
+import RoundSteps from '../components/round/RoundSteps.vue'
+import { markResultSeen } from '../utils/device'
 
 
 const router = useRouter()
@@ -223,6 +238,18 @@ function cancelForm() {
 }
 
 const partnerName = computed(() => partner.value?.name || 'your partner')
+// The round the step tracker follows: the open one, else the one that just finished.
+const trackedRound = computed(() => openRound.value ?? (view.value === 'result' ? finishedRound.value : null))
+
+// Showing a finished round's result counts as "seen" on this device, so
+// Home stops sending the user here for it.
+watch(
+  () => (view.value === 'result' ? finishedRound.value?.id : null),
+  (id) => {
+    if (id) markResultSeen(id)
+  },
+  { immediate: true }
+)
 const myName = computed(() => profileStore.profile?.name || 'You')
 const windowOpen = computed(
   () =>
@@ -302,11 +329,17 @@ onBeforeUnmount(() => clearInterval(clockTimer))
     text-align: center;
   }
 
-  &__status {
+  &__skeleton {
+    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 24px 0;
+    gap: 14px;
+    padding: 8px 0;
+  }
+
+  &__steps {
+    margin-bottom: 18px;
   }
 
   &__subtitle {

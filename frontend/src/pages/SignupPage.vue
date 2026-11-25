@@ -24,6 +24,7 @@
 </template>
 
 <script setup lang="ts">
+import { friendlyError } from '../utils/friendlyError'
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
@@ -45,7 +46,7 @@ async function handleSignup() {
   try {
     await signUp(email.value, password.value)
   } catch (err: any) {
-    error.value = err.message || 'Unable to sign up.'
+    error.value = friendlyError(err, "We couldn't create your account. Please try again.")
   } finally {
     loading.value = false
   }

@@ -18,6 +18,7 @@ import {
   type RoundSettings,
   type WeighIn
 } from '../services/roundService'
+import { friendlyError, FriendlyError } from '../utils/friendlyError'
 
 // What the Round page should show:
 //  unpaired -- no partner yet, nothing to set up
@@ -131,7 +132,7 @@ export function useRound() {
     try {
       await fetchState()
     } catch (err: any) {
-      error.value = err.message || 'Unable to load the round.'
+      error.value = friendlyError(err, "We couldn't load the round. Please try again.")
     } finally {
       loading.value = false
     }
@@ -157,7 +158,7 @@ export function useRound() {
       await fetchState()
       return true
     } catch (err: any) {
-      actionError.value = err.message || 'Something went wrong. Please try again.'
+      actionError.value = friendlyError(err)
       // e.g. "your partner just changed the proposal" -- show the latest terms
       await fetchState().catch(() => undefined)
       return false
@@ -173,7 +174,7 @@ export function useRound() {
   function saveChanges(settings: RoundSettings) {
     const round = openRound.value
     return run(async () => {
-      if (!round) throw new Error('There is no proposal to change.')
+      if (!round) throw new FriendlyError('There is no proposal to change.')
       await updateRoundProposal(round.id, settings)
     })
   }
@@ -187,7 +188,7 @@ export function useRound() {
   function agree(startWeightKg: number | null, reviewedVersion: number) {
     const round = openRound.value
     return run(async () => {
-      if (!round) throw new Error('There is no proposal to agree to.')
+      if (!round) throw new FriendlyError('There is no proposal to agree to.')
       await acceptRound(round.id, reviewedVersion)
       if (startWeightKg !== null) {
         await recordStartWeight(round.id, startWeightKg)
@@ -198,7 +199,7 @@ export function useRound() {
   function markPenaltyDone(done: boolean) {
     const round = finishedRound.value
     return run(async () => {
-      if (!round) throw new Error('There is no finished round.')
+      if (!round) throw new FriendlyError('There is no finished round.')
       await setPenaltyDone(round.id, done)
     })
   }
@@ -220,7 +221,7 @@ export function useRound() {
   function saveStartWeight(weightKg: number) {
     const round = activeRound.value
     return run(async () => {
-      if (!round) throw new Error('There is no running round.')
+      if (!round) throw new FriendlyError('There is no running round.')
       await recordStartWeight(round.id, weightKg)
     })
   }

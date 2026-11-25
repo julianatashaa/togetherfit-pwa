@@ -1,10 +1,11 @@
 <template>
   <q-card flat class="tf-card weight-card">
     <div class="weight-card__header">
-      <div class="text-subtitle1 weight-card__name">{{ personName }}</div>
-      <q-badge :color="progressBadgeColor" rounded class="weight-card__badge">
-        {{ progressPercent }}%
-      </q-badge>
+      <div class="weight-card__who">
+        <PersonAvatar :name="personName" :photo-url="photoUrl" :size="32" :tone="tone ?? 'coral'" />
+        <div class="text-subtitle1 weight-card__name">{{ personName }}</div>
+      </div>
+      <span class="weight-card__badge" :aria-label="`${progressPercent}% of the way to the goal`">{{ progressPercent }}%</span>
     </div>
 
     <div class="row weight-card__stats">
@@ -28,11 +29,12 @@
       size="10px"
       color="secondary"
       track-color="grey-3"
+      :aria-label="`${personName}: ${progressPercent}% of the way to the goal`"
       class="weight-card__progress"
     />
 
     <div class="weight-card__lost">
-      <q-icon name="trending_down" color="secondary" size="18px" />
+      <q-icon aria-hidden="true" name="sym_r_trending_down" color="secondary" size="18px" />
       {{ totalLost }} kg lost so far
     </div>
   </q-card>
@@ -40,12 +42,15 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import PersonAvatar from '../shell/PersonAvatar.vue'
 
 const props = defineProps<{
   personName: string
   startingWeight: number
   currentWeight: number
   goalWeight: number
+  photoUrl?: string | null
+  tone?: 'coral' | 'mint'
 }>()
 
 const totalLost = computed(() => Math.max(0, +(props.startingWeight - props.currentWeight).toFixed(1)))
@@ -59,7 +64,6 @@ const progressRatio = computed(() => {
 
 const progressPercent = computed(() => Math.round(progressRatio.value * 100))
 
-const progressBadgeColor = computed(() => (progressPercent.value >= 50 ? 'secondary' : 'accent'))
 </script>
 
 <style scoped lang="scss">
@@ -73,6 +77,21 @@ const progressBadgeColor = computed(() => (progressPercent.value >= 50 ? 'second
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+
+  &__who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__badge {
+    background: $tf-sunny-soft;
+    color: $tf-sunny-text;
+    font-weight: 800;
+    font-size: 13px;
+    padding: 4px 10px;
+    border-radius: 999px;
   }
 
   &__name {

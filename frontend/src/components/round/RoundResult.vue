@@ -3,10 +3,10 @@
     <!-- Passed: celebration -->
     <template v-if="round.status === 'passed'">
       <div class="round-result__burst" aria-hidden="true">
-        <span v-for="n in 14" :key="n" class="round-result__confetti" :style="confettiStyle(n)" />
+        <span v-for="n in 22" :key="n" class="round-result__confetti" :style="confettiStyle(n)" />
         <div class="round-result__emoji">🎉</div>
       </div>
-      <div class="text-h5 round-result__headline">You both made it!</div>
+      <h2 class="round-result__headline">You both made it!</h2>
       <div class="round-result__subtitle">
         Each of you lost at least {{ round.targetKg }} kg. No penalty this round.
       </div>
@@ -14,8 +14,8 @@
 
     <!-- Failed: the penalty -->
     <template v-else>
-      <q-icon name="sentiment_dissatisfied" color="negative" size="40px" />
-      <div class="text-h6 q-mt-sm">So close — the team didn't make it</div>
+      <q-icon name="sym_r_sentiment_dissatisfied" color="negative" size="44px" aria-hidden="true" />
+      <h2 class="round-result__headline round-result__headline--fail">So close! The team didn't make it.</h2>
       <div class="round-result__penalty">
         <div class="round-result__penalty-label">You both owe the penalty:</div>
         <div class="round-result__penalty-text">{{ round.penalty }}</div>
@@ -25,6 +25,7 @@
     <div class="round-result__people">
       <div v-for="person in people" :key="person.userId" class="round-result__person">
         <div class="round-result__person-head">
+          <PersonAvatar :name="person.rawName" :photo-url="person.photo" :size="32" :tone="person.isMe ? 'coral' : 'mint'" />
           <span class="round-result__name">{{ person.name }}</span>
           <q-badge :color="resultColor(person.result)" :label="resultLabel(person.result)" />
         </div>
@@ -38,7 +39,7 @@
 
         <div v-if="round.status === 'failed'" class="round-result__penalty-status">
           <template v-if="person.penaltyDoneAt">
-            <q-icon name="check_circle" color="positive" size="18px" />
+            <q-icon name="sym_r_check_circle" color="positive" size="18px" aria-hidden="true" />
             Penalty done {{ formatRoundDate(person.penaltyDoneAt, round.timezone) }}
             <q-btn
               v-if="person.isMe"
@@ -55,8 +56,8 @@
           <q-btn
             v-else-if="person.isMe"
             label="Done, I did my penalty"
-            icon="check"
-            color="primary"
+            icon="sym_r_check"
+            color="negative"
             no-caps
             class="full-width q-mt-xs"
             :loading="saving"
@@ -83,12 +84,15 @@
 import { computed } from 'vue'
 import { findWeighIn, periodLabel, type PartnerResult, type Round } from '../../services/roundService'
 import { formatRoundDate } from '../../utils/time'
+import PersonAvatar from '../shell/PersonAvatar.vue'
 
 const props = defineProps<{
   round: Round
   myId: string
   myName: string
   partnerName: string
+  myPhoto?: string | null
+  partnerPhoto?: string | null
   saving?: boolean
 }>()
 
@@ -107,6 +111,8 @@ const people = computed(() =>
       userId: p.userId,
       isMe: p.userId === props.myId,
       name: p.userId === props.myId ? `${props.myName} (you)` : props.partnerName,
+      rawName: p.userId === props.myId ? props.myName : props.partnerName,
+      photo: p.userId === props.myId ? props.myPhoto : props.partnerPhoto,
       result: p.result,
       penaltyDoneAt: p.penaltyDoneAt,
       start: findWeighIn(props.round, p.userId, 'start'),
@@ -132,10 +138,11 @@ const CONFETTI_COLORS = ['#2563EB', '#10B981', '#F59E0B', '#E11D48']
 
 // Fixed (not random) offsets so the burst looks the same on every render.
 function confettiStyle(n: number) {
-  const angle = (n / 14) * 2 * Math.PI
+  const angle = (n / 22) * 2 * Math.PI
+  const reach = n % 2 ? 120 : 80
   return {
-    '--dx': `${Math.round(Math.cos(angle) * 90)}px`,
-    '--dy': `${Math.round(Math.sin(angle) * 70 - 20)}px`,
+    '--dx': `${Math.round(Math.cos(angle) * reach)}px`,
+    '--dy': `${Math.round(Math.sin(angle) * reach * 0.75 - 20)}px`,
     background: CONFETTI_COLORS[n % CONFETTI_COLORS.length],
     animationDelay: `${(n % 5) * 40}ms`
   }
@@ -153,14 +160,15 @@ function confettiStyle(n: number) {
   &__burst {
     position: relative;
     width: 100%;
-    height: 90px;
+    height: 120px;
+    overflow: hidden; // confetti stays inside its own area
     display: flex;
     align-items: center;
     justify-content: center;
   }
 
   &__emoji {
-    font-size: 52px;
+    font-size: 64px;
     animation: tf-pop 600ms ease-out both;
   }
 
@@ -176,8 +184,15 @@ function confettiStyle(n: number) {
   }
 
   &__headline {
-    font-weight: 700;
+    margin: 4px 0 0;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.15;
     color: $tf-text-primary;
+
+    &--fail {
+      font-size: 22px;
+    }
   }
 
   &__subtitle,
@@ -227,8 +242,11 @@ function confettiStyle(n: number) {
   &__person-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
+
+    .round-result__name {
+      flex: 1;
+    }
   }
 
   &__name {
@@ -283,10 +301,17 @@ function confettiStyle(n: number) {
   }
 }
 
+// Reduced motion: no burst animation -- the confetti sits still, already
+// spread out, so the moment is still celebratory.
 @media (prefers-reduced-motion: reduce) {
-  .round-result__emoji,
+  .round-result__emoji {
+    animation: none;
+  }
+
   .round-result__confetti {
     animation: none;
+    opacity: 0.9;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)));
   }
 }
 </style>

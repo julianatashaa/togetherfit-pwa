@@ -13,6 +13,7 @@ import {
   type Round,
   type WeighIn
 } from '../services/roundService'
+import { friendlyError, FriendlyError } from '../utils/friendlyError'
 
 // End-of-round check-in (migration 016): one per partner per round, inside
 // the round's check-in window, correctable until the round ends. Compared
@@ -44,13 +45,13 @@ export function useCheckIn() {
     const userId = myId.value
 
     if (!userId) {
-      throw new Error('You must be signed in to check in.')
+      throw new FriendlyError('You must be signed in to check in.')
     }
 
     const membership = await getMyCoupleMembership()
 
     if (!membership || membership.memberUserIds.length < 2) {
-      throw new Error('You need to be paired with a partner before you can check in.')
+      throw new FriendlyError('You need to be paired with a partner before you can check in.')
     }
 
     await evaluateMyRounds()
@@ -58,7 +59,7 @@ export function useCheckIn() {
 
     if (!latest || latest.status !== 'active') {
       round.value = null
-      throw new Error('There is no round running right now.')
+      throw new FriendlyError('There is no round running right now.')
     }
 
     round.value = latest
@@ -77,7 +78,7 @@ export function useCheckIn() {
     try {
       await fetchState()
     } catch (err: any) {
-      error.value = err.message || 'Unable to load check-in.'
+      error.value = friendlyError(err, "We couldn't load your check-in. Please try again.")
     } finally {
       loading.value = false
     }
@@ -85,7 +86,7 @@ export function useCheckIn() {
 
   async function act(action: (roundId: string) => Promise<void>) {
     if (!round.value) {
-      throw new Error('There is no round running right now.')
+      throw new FriendlyError('There is no round running right now.')
     }
 
     submitting.value = true

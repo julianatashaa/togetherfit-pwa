@@ -9,6 +9,8 @@ import RoundPage from '../pages/RoundPage.vue'
 import CheckInPage from '../pages/CheckInPage.vue'
 import HistoryPage from '../pages/HistoryPage.vue'
 import ProfilePage from '../pages/ProfilePage.vue'
+import ProfileEditPage from '../pages/ProfileEditPage.vue'
+import AchievementsPage from '../pages/AchievementsPage.vue'
 import { authGuard } from './route-guard'
 
 declare module 'vue-router' {
@@ -56,7 +58,19 @@ export const routes: RouteRecordRaw[] = [
         meta: { ...APP, tab: 'round', title: 'Check in', backTo: 'round' }
       },
       { path: 'history', name: 'history', component: HistoryPage, meta: { ...APP, tab: 'history' } },
-      { path: 'profile', name: 'profile', component: ProfilePage, meta: { ...APP, tab: 'profile' } }
+      { path: 'profile', name: 'profile', component: ProfilePage, meta: { ...APP, tab: 'profile' } },
+      {
+        path: 'profile/edit',
+        name: 'profile-edit',
+        component: ProfileEditPage,
+        meta: { ...APP, tab: 'profile', title: 'Edit profile', backTo: 'profile' }
+      },
+      {
+        path: 'achievements',
+        name: 'achievements',
+        component: AchievementsPage,
+        meta: { ...APP, tab: 'profile', title: 'Achievements', backTo: 'profile' }
+      }
     ]
   },
 

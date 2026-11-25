@@ -12,7 +12,8 @@
     "gen:types": "node scripts/gen-types.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "test:routes": "npx -y tsx@4.19.2 scripts/test-route-decision.ts",
-    "screenshots": "node scripts/screenshots/run.mjs"
+    "screenshots": "node scripts/screenshots/run.mjs",
+    "test:ui": "npx -y tsx@4.19.2 scripts/test-ui-logic.ts && npx -y tsx@4.19.2 scripts/test-route-decision.ts"
   },
   "dependencies": {
     "@quasar/extras": "^1.0.0",

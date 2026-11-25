@@ -73,3 +73,8 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+// Dialogs match the rounded cards.
+.q-dialog__inner > .q-card {
+  border-radius: 24px;
+}

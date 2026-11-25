@@ -1,21 +1,21 @@
 <template>
   <div class="round-terms">
     <div class="round-terms__row">
-      <q-icon name="event" color="primary" size="20px" />
+      <q-icon aria-hidden="true" name="sym_r_event" color="primary" size="20px" />
       <div>
         <div class="round-terms__label">Length</div>
         <div class="round-terms__value">{{ periodLabel(settings.period) }}</div>
       </div>
     </div>
     <div class="round-terms__row">
-      <q-icon name="trending_down" color="secondary" size="20px" />
+      <q-icon aria-hidden="true" name="sym_r_trending_down" color="secondary" size="20px" />
       <div>
         <div class="round-terms__label">Target (each of you)</div>
         <div class="round-terms__value">Lose {{ settings.targetKg }} kg</div>
       </div>
     </div>
     <div class="round-terms__row">
-      <q-icon name="gavel" color="accent" size="20px" />
+      <q-icon aria-hidden="true" name="sym_r_gavel" color="accent" size="20px" />
       <div>
         <div class="round-terms__label">Penalty if the team fails</div>
         <div class="round-terms__value">{{ settings.penalty }}</div>

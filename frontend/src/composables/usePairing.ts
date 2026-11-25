@@ -9,6 +9,7 @@ import {
   getMyPendingInvite,
   type CoupleInvite
 } from '../services/coupleService'
+import { friendlyError } from '../utils/friendlyError'
 
 export type PairingStatus = 'unpaired' | 'waiting' | 'paired'
 
@@ -57,7 +58,7 @@ export function usePairing() {
       status.value = 'waiting'
       invite.value = await getMyPendingInvite()
     } catch (err: any) {
-      error.value = err.message || 'Unable to load pairing status.'
+      error.value = friendlyError(err, "We couldn't check your pairing. Please try again.")
     } finally {
       loading.value = false
     }
@@ -92,7 +93,7 @@ export function usePairing() {
       status.value = 'waiting'
       coupleId.value = (await getMyCoupleMembership())?.coupleId ?? null
     } catch (err: any) {
-      error.value = err.message || 'Unable to create an invite.'
+      error.value = friendlyError(err, "We couldn't create an invite. Please try again.")
     } finally {
       creating.value = false
     }
@@ -106,7 +107,7 @@ export function usePairing() {
       await joinCoupleByCode(code.trim())
       await goHome()
     } catch (err: any) {
-      joinError.value = err.message || 'Unable to join with that code.'
+      joinError.value = friendlyError(err, "That code didn't work. Check it and try again.")
     } finally {
       joining.value = false
     }

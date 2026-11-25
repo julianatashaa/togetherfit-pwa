@@ -31,7 +31,7 @@
         <span>
           End:
           <template v-if="person.end">
-            <q-icon name="check_circle" color="positive" size="16px" /> <b>{{ person.end.weightKg }} kg</b>
+            <q-icon aria-hidden="true" name="sym_r_check_circle" color="positive" size="16px" /> <b>{{ person.end.weightKg }} kg</b>
           </template>
           <span v-else class="round-progress__muted">{{ windowOpen ? 'not checked in yet' : '—' }}</span>
         </span>

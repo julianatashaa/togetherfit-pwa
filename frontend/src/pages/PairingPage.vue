@@ -1,5 +1,9 @@
 <template>
   <div class="pairing-page flex flex-center column">
+    <div class="pairing-page__brand">
+      <img :src="APP_LOGO" alt="" class="pairing-page__logo" />
+      <span>TogetherFit</span>
+    </div>
     <q-card flat class="tf-card pairing-page__card">
       <div v-if="loading" class="pairing-page__status">
         <q-spinner color="primary" size="32px" />
@@ -16,11 +20,11 @@
           <div class="pairing-page__expiry">Expires {{ formatExpiry(invite.expiresAt) }}</div>
 
           <q-btn
-            :label="copied === 'link' ? 'Link copied!' : 'Copy invite link'"
-            icon="link"
+            :label="copied === 'link' ? 'Link copied!' : 'Share invite link'"
+            icon="sym_r_share"
             color="primary"
             class="full-width q-mt-md"
-            @click="copy('link')"
+            @click="shareLink"
           />
           <q-btn
             flat
@@ -52,7 +56,7 @@
       </template>
 
       <template v-else-if="error">
-        <q-icon name="error_outline" color="negative" size="32px" />
+        <q-icon aria-hidden="true" name="sym_r_error" color="negative" size="32px" />
         <div class="text-negative q-mt-sm">{{ error }}</div>
         <q-btn label="Try again" color="primary" class="q-mt-md" @click="load" />
       </template>
@@ -98,6 +102,8 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePairing } from '../composables/usePairing'
+import { shareOrCopy } from '../utils/device'
+import { APP_LOGO } from '../branding'
 import { useAuth } from '../composables/useAuth'
 import { useLiveStore } from '../stores/live'
 import { requiredRule } from '../utils/validationRules'
@@ -135,6 +141,17 @@ function formatExpiry(iso: string): string {
     hour: 'numeric',
     minute: '2-digit'
   })
+}
+
+// Phone: the share sheet (WhatsApp, Messages...). Desktop: copies the link.
+async function shareLink() {
+  if (!invite.value) return
+  const text = `Join me on TogetherFit! Tap to pair up: ${inviteLink(invite.value.code)} (or enter code ${formatInviteCode(invite.value.code)})`
+  const result = await shareOrCopy(text, 'Join me on TogetherFit')
+  if (result === 'copied') {
+    copied.value = 'link'
+    setTimeout(() => (copied.value = null), 1500)
+  }
 }
 
 async function copy(what: 'link' | 'code') {
@@ -196,6 +213,21 @@ onBeforeUnmount(() => liveStore.stop())
   padding: calc(24px + env(safe-area-inset-top)) 16px 24px;
   max-width: $tf-shell-max-width;
   margin: 0 auto;
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 19px;
+    margin-bottom: 16px;
+  }
+
+  &__logo {
+    width: 34px;
+    height: 34px;
+  }
 
   &__card {
     width: 100%;

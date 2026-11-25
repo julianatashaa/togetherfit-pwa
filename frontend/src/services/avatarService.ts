@@ -15,5 +15,7 @@ export async function uploadAvatar(userId: string, file: File): Promise<string> 
   }
 
   const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-  return data.publicUrl
+  // Same path on every upload (upsert), so add a version stamp -- otherwise
+  // browsers keep showing the old, cached photo for an hour.
+  return `${data.publicUrl}?v=${Date.now()}`
 }

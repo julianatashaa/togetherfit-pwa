@@ -78,3 +78,32 @@ export async function completeProfile(input: CompleteProfileInput): Promise<User
 
   return toUserProfile(data)
 }
+
+export interface ProfileEdits {
+  name: string
+  goalWeightKg: number
+  avatarUrl?: string | null
+}
+
+// Name, goal and photo only. The onboarding (starting) weight stays as it
+// was: it is the baseline for progress, the chart and the 5 kg achievement.
+export async function updateProfile(userId: string, edits: ProfileEdits): Promise<UserProfile> {
+  const changes: { name: string; goal_weight_kg: number; avatar_url?: string | null } = {
+    name: edits.name,
+    goal_weight_kg: edits.goalWeightKg
+  }
+  if (edits.avatarUrl !== undefined) changes.avatar_url = edits.avatarUrl
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update(changes)
+    .eq('id', userId)
+    .select(PROFILE_COLUMNS)
+    .single()
+
+  if (error) {
+    throw error
+  }
+
+  return toUserProfile(data)
+}

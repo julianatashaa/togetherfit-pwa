@@ -53,3 +53,26 @@ export async function getLatestWeights(userIds: string[]): Promise<Map<string, T
 
   return latest
 }
+
+// Every point for the given users, oldest first -- for the History chart.
+export async function getTimeline(userIds: string[]): Promise<TimelinePoint[]> {
+  if (userIds.length === 0) return []
+
+  const { data, error } = await supabase
+    .from('weigh_in_timeline')
+    .select('user_id, weighed_at, weight_kg, kind, round_id')
+    .in('user_id', userIds)
+    .order('weighed_at', { ascending: true })
+
+  if (error) {
+    throw error
+  }
+
+  return (data ?? []).map((row) => ({
+    userId: row.user_id,
+    weighedAt: row.weighed_at,
+    weightKg: Number(row.weight_kg),
+    kind: row.kind,
+    roundId: row.round_id
+  }))
+}
