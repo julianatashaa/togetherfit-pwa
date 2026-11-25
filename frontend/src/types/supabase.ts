@@ -296,6 +296,10 @@ export interface Database {
         Args: Record<string, never>
         Returns: number
       }
+      set_denda_done: {
+        Args: { p_round_id: string; p_done: boolean }
+        Returns: undefined
+      }
     }
   }
 }

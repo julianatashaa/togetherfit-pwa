@@ -6,6 +6,7 @@ import { getProfiles } from '../services/profileService'
 import {
   acceptRound,
   evaluateMyRounds,
+  setDendaDone,
   findWeighIn,
   getLatestRound,
   getMyLatestWeighIn,
@@ -20,11 +21,13 @@ import {
 
 // What the Round page should show:
 //  unpaired -- no partner yet, nothing to set up
+//  result   -- the latest round has finished (passed/failed) and no new one
+//              is being set up yet: show the outcome and the denda
 //  setup    -- no round being negotiated or running: propose one
 //  waiting  -- I proposed (or last edited) it; partner still has to agree
 //  review   -- partner proposed it; I can agree (Setuju) or suggest changes
 //  active   -- both agreed, round is running
-export type RoundView = 'unpaired' | 'setup' | 'waiting' | 'review' | 'active'
+export type RoundView = 'unpaired' | 'result' | 'setup' | 'waiting' | 'review' | 'active'
 
 export const DEFAULT_SETTINGS: RoundSettings = { period: 'weekly', targetKg: 0.5, denda: '' }
 
@@ -38,6 +41,8 @@ export function useRound() {
   const coupleId = ref<string | null>(null)
   const partner = ref<UserProfile | null>(null)
   const latest = ref<Round | null>(null)
+  // The user tapped "Change settings first" on the result screen.
+  const settingUpNext = ref(false)
   // My most recent weigh-in (any source): prefills weight inputs.
   const myLatestWeighIn = ref<WeighIn | null>(null)
   // My latest weigh-in before the round started (for the 7-day fallback).
@@ -49,10 +54,14 @@ export function useRound() {
     latest.value && (latest.value.status === 'proposed' || latest.value.status === 'active') ? latest.value : null
   )
 
+  const finishedRound = computed(() =>
+    latest.value && (latest.value.status === 'passed' || latest.value.status === 'failed') ? latest.value : null
+  )
+
   const view = computed<RoundView>(() => {
     if (!coupleId.value || !partner.value) return 'unpaired'
     const round = openRound.value
-    if (!round) return 'setup'
+    if (!round) return finishedRound.value && !settingUpNext.value ? 'result' : 'setup'
     if (round.status === 'active') return 'active'
     return round.proposedBy === myId.value ? 'waiting' : 'review'
   })
@@ -105,6 +114,11 @@ export function useRound() {
     coupleId.value = membership.coupleId
     partner.value = profiles[0] ?? null
     latest.value = round
+    // A new round exists now, so the "set up next" step is over -- when this
+    // round finishes, its result screen should show again.
+    if (round && (round.status === 'proposed' || round.status === 'active')) {
+      settingUpNext.value = false
+    }
     myLatestWeighIn.value = latestWeighIn
     myWeighInBeforeStart.value =
       round?.status === 'active' && round.startsAt ? await getMyLatestWeighIn(round.startsAt) : null
@@ -178,6 +192,28 @@ export function useRound() {
     })
   }
 
+  function markDendaDone(done: boolean) {
+    const round = finishedRound.value
+    return run(async () => {
+      if (!round) throw new Error('There is no finished round.')
+      await setDendaDone(round.id, done)
+    })
+  }
+
+  // "Propose the same again" from the result screen.
+  function proposeSameAgain() {
+    return run(() => proposeRound(prefill.value))
+  }
+
+  function startNextRoundSetup() {
+    actionError.value = ''
+    settingUpNext.value = true
+  }
+
+  function cancelNextRoundSetup() {
+    settingUpNext.value = false
+  }
+
   function saveStartWeight(weightKg: number) {
     const round = activeRound.value
     return run(async () => {
@@ -195,6 +231,8 @@ export function useRound() {
     partner,
     openRound,
     activeRound,
+    finishedRound,
+    settingUpNext,
     view,
     prefill,
     myLatestWeighIn,
@@ -208,6 +246,10 @@ export function useRound() {
     propose,
     saveChanges,
     agree,
-    saveStartWeight
+    saveStartWeight,
+    markDendaDone,
+    proposeSameAgain,
+    startNextRoundSetup,
+    cancelNextRoundSetup
   }
 }

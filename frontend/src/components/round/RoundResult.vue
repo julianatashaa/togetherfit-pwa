@@ -1,0 +1,292 @@
+<template>
+  <div class="round-result">
+    <!-- Passed: celebration -->
+    <template v-if="round.status === 'passed'">
+      <div class="round-result__burst" aria-hidden="true">
+        <span v-for="n in 14" :key="n" class="round-result__confetti" :style="confettiStyle(n)" />
+        <div class="round-result__emoji">🎉</div>
+      </div>
+      <div class="text-h5 round-result__headline">You both made it!</div>
+      <div class="round-result__subtitle">
+        Each of you lost at least {{ round.targetKg }} kg. No denda this round.
+      </div>
+    </template>
+
+    <!-- Failed: the denda -->
+    <template v-else>
+      <q-icon name="sentiment_dissatisfied" color="negative" size="40px" />
+      <div class="text-h6 q-mt-sm">So close — the team didn't make it</div>
+      <div class="round-result__denda">
+        <div class="round-result__denda-label">You both kena:</div>
+        <div class="round-result__denda-text">{{ round.denda }}</div>
+      </div>
+    </template>
+
+    <div class="round-result__people">
+      <div v-for="person in people" :key="person.userId" class="round-result__person">
+        <div class="round-result__person-head">
+          <span class="round-result__name">{{ person.name }}</span>
+          <q-badge :color="resultColor(person.result)" :label="resultLabel(person.result)" />
+        </div>
+        <div class="round-result__detail">
+          <template v-if="person.start && person.end">
+            {{ person.start.weightKg }} → {{ person.end.weightKg }} kg ·
+            lost {{ lost(person.start.weightKg, person.end.weightKg) }} of {{ round.targetKg }} kg
+          </template>
+          <template v-else>No end-of-round check-in</template>
+        </div>
+
+        <div v-if="round.status === 'failed'" class="round-result__denda-status">
+          <template v-if="person.dendaDoneAt">
+            <q-icon name="check_circle" color="positive" size="18px" />
+            Denda done {{ formatRoundDate(person.dendaDoneAt, round.timezone) }}
+            <q-btn
+              v-if="person.isMe"
+              flat
+              dense
+              no-caps
+              size="sm"
+              label="Undo"
+              color="grey-7"
+              :disable="saving"
+              @click="emit('denda', false)"
+            />
+          </template>
+          <q-btn
+            v-else-if="person.isMe"
+            label="Done — I did my denda"
+            icon="check"
+            color="primary"
+            no-caps
+            class="full-width q-mt-xs"
+            :loading="saving"
+            @click="emit('denda', true)"
+          />
+          <span v-else class="round-result__muted">Denda not done yet</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="round-result__next">
+      <div class="text-subtitle2">Next round</div>
+      <div class="round-result__muted">
+        Same again: {{ periodLabel(round.period) }}, lose {{ round.targetKg }} kg, denda "{{ round.denda }}".
+        {{ partnerName }} will need to agree.
+      </div>
+      <q-btn label="Propose the same again" color="primary" class="full-width q-mt-sm" :loading="saving" @click="emit('same')" />
+      <q-btn flat label="Change settings first" color="primary" class="full-width q-mt-xs" :disable="saving" @click="emit('customize')" />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { findWeighIn, periodLabel, type PartnerResult, type Round } from '../../services/roundService'
+import { formatRoundDate } from '../../utils/time'
+
+const props = defineProps<{
+  round: Round
+  myId: string
+  myName: string
+  partnerName: string
+  saving?: boolean
+}>()
+
+const emit = defineEmits<{
+  denda: [done: boolean]
+  same: []
+  customize: []
+}>()
+
+// Me first, then my partner.
+const people = computed(() =>
+  [
+    ...props.round.partners.filter((p) => p.userId === props.myId),
+    ...props.round.partners.filter((p) => p.userId !== props.myId)
+  ].map((p) => ({
+      userId: p.userId,
+      isMe: p.userId === props.myId,
+      name: p.userId === props.myId ? `${props.myName} (you)` : props.partnerName,
+      result: p.result,
+      dendaDoneAt: p.dendaDoneAt,
+      start: findWeighIn(props.round, p.userId, 'start'),
+      end: findWeighIn(props.round, p.userId, 'end')
+    }))
+)
+
+function lost(start: number, end: number): string {
+  return `${+(start - end).toFixed(2)} kg`
+}
+
+function resultLabel(result: PartnerResult | null): string {
+  if (result === 'passed') return 'Passed'
+  if (result === 'missed') return 'Missed check-in'
+  return 'Failed'
+}
+
+function resultColor(result: PartnerResult | null): string {
+  return result === 'passed' ? 'positive' : 'negative'
+}
+
+const CONFETTI_COLORS = ['#2563EB', '#10B981', '#F59E0B', '#E11D48']
+
+// Fixed (not random) offsets so the burst looks the same on every render.
+function confettiStyle(n: number) {
+  const angle = (n / 14) * 2 * Math.PI
+  return {
+    '--dx': `${Math.round(Math.cos(angle) * 90)}px`,
+    '--dy': `${Math.round(Math.sin(angle) * 70 - 20)}px`,
+    background: CONFETTI_COLORS[n % CONFETTI_COLORS.length],
+    animationDelay: `${(n % 5) * 40}ms`
+  }
+}
+</script>
+
+<style scoped lang="scss">
+.round-result {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+
+  &__burst {
+    position: relative;
+    width: 100%;
+    height: 90px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &__emoji {
+    font-size: 52px;
+    animation: tf-pop 600ms ease-out both;
+  }
+
+  &__confetti {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    opacity: 0;
+    animation: tf-confetti 1100ms ease-out forwards;
+  }
+
+  &__headline {
+    font-weight: 700;
+    color: $tf-text-primary;
+  }
+
+  &__subtitle,
+  &__muted {
+    color: $tf-text-secondary;
+    font-size: 13px;
+    margin-top: 4px;
+  }
+
+  &__denda {
+    width: 100%;
+    margin-top: 12px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    background: rgba($negative, 0.08);
+    border: 1px solid rgba($negative, 0.25);
+  }
+
+  &__denda-label {
+    font-size: 13px;
+    color: $negative;
+    font-weight: 600;
+  }
+
+  &__denda-text {
+    font-size: 18px;
+    font-weight: 700;
+    color: $tf-text-primary;
+    word-break: break-word;
+  }
+
+  &__people {
+    width: 100%;
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+  }
+
+  &__person {
+    background: $tf-bg;
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+
+  &__person-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__name {
+    font-weight: 600;
+    color: $tf-text-primary;
+  }
+
+  &__detail {
+    font-size: 13px;
+    color: $tf-text-primary;
+    margin-top: 2px;
+  }
+
+  &__denda-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 13px;
+    margin-top: 8px;
+  }
+
+  &__next {
+    width: 100%;
+    margin-top: 20px;
+    text-align: left;
+  }
+}
+
+@keyframes tf-pop {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes tf-confetti {
+  0% {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(200deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round-result__emoji,
+  .round-result__confetti {
+    animation: none;
+  }
+}
+</style>

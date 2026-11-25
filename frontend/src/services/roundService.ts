@@ -169,6 +169,16 @@ export async function submitEndCheckin(roundId: string, weightKg: number): Promi
   }
 }
 
+// Marks (or un-marks, after a mis-tap) the caller's own denda for a failed
+// round as done (migration 017).
+export async function setDendaDone(roundId: string, done: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_denda_done', { p_round_id: roundId, p_done: done })
+
+  if (error) {
+    throw error
+  }
+}
+
 // Closes any of the couple's rounds whose end time has passed (pass/fail).
 // Called whenever round screens load; harmless to call repeatedly.
 export async function evaluateMyRounds(): Promise<number> {

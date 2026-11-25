@@ -17,6 +17,20 @@
         <q-btn label="Pair with a partner" color="primary" class="full-width q-mt-md" @click="router.push({ name: 'pairing' })" />
       </template>
 
+      <!-- The round that just finished: celebration or denda -->
+      <template v-else-if="view === 'result' && finishedRound">
+        <RoundResult
+          :round="finishedRound"
+          :my-id="myId"
+          :my-name="myName"
+          :partner-name="partnerName"
+          :saving="saving"
+          @denda="markDendaDone"
+          @same="proposeSameAgain"
+          @customize="startNextRoundSetup"
+        />
+      </template>
+
       <!-- Writing a new proposal, or changing the current one -->
       <template v-else-if="view === 'setup' || editing">
         <div class="text-h6">{{ editing ? (view === 'review' ? 'Suggest changes' : 'Edit your proposal') : 'Set up the next round' }}</div>
@@ -32,10 +46,10 @@
           :initial="editing && openRound ? openRound : prefill"
           :submit-label="editing ? 'Send changes' : 'Propose round'"
           :saving="saving"
-          :cancellable="editing"
+          :cancellable="editing || settingUpNext"
           class="q-mt-md"
           @submit="handleSubmit"
-          @cancel="editing = false"
+          @cancel="cancelForm"
         />
       </template>
 
@@ -167,6 +181,7 @@ import { formatRoundDate, formatRoundTime } from '../utils/time'
 import RoundSettingsForm from '../components/round/RoundSettingsForm.vue'
 import RoundTerms from '../components/round/RoundTerms.vue'
 import RoundProgress from '../components/round/RoundProgress.vue'
+import RoundResult from '../components/round/RoundResult.vue'
 import WeightForm from '../components/round/WeightForm.vue'
 
 const POLL_MS = 5000
@@ -187,8 +202,11 @@ const {
   actionError,
   saving,
   partner,
+  myId,
   openRound,
   activeRound,
+  finishedRound,
+  settingUpNext,
   view,
   prefill,
   myLatestWeighIn,
@@ -202,8 +220,17 @@ const {
   propose,
   saveChanges,
   agree,
-  saveStartWeight
+  saveStartWeight,
+  markDendaDone,
+  proposeSameAgain,
+  startNextRoundSetup,
+  cancelNextRoundSetup
 } = useRound()
+
+function cancelForm() {
+  if (editing.value) editing.value = false
+  else cancelNextRoundSetup()
+}
 
 const partnerName = computed(() => partner.value?.name || 'your partner')
 const myName = computed(() => profileStore.profile?.name || 'You')

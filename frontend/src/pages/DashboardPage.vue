@@ -145,6 +145,17 @@ const roundCard = computed(() => {
     return { title: 'Round in progress', hint: `Lose ${round.targetKg} kg each · denda: ${round.denda}`, action: 'Details' }
   }
 
+  if (round?.status === 'passed') {
+    return { title: 'Round passed 🎉', hint: 'You both made it. Set up the next one?', action: 'See result' }
+  }
+
+  if (round?.status === 'failed') {
+    const mine = round.partners.find((p) => p.userId === me)
+    return mine?.dendaDoneAt
+      ? { title: 'Round failed', hint: 'Your denda is done. Set up the next round?', action: 'See result' }
+      : { title: 'Round failed — you kena', hint: round.denda, action: 'Denda' }
+  }
+
   return { title: 'No round yet', hint: 'Agree on a target and a denda together.', action: 'Set up round' }
 })
 
