@@ -16,7 +16,7 @@ const passthrough = process.argv.slice(2)
 // Fail once, up front, with the setup message -- not five times.
 loadTestEnv()
 
-const order = ['pairing', 'rounds', 'checkins', 'denda', 'timeline', 'achievements']
+const order = ['pairing', 'rounds', 'checkins', 'denda', 'timeline', 'achievements', 'realtime']
 const files = readdirSync(here)
   .filter((f) => /^verify-(?!all).*\.mjs$/.test(f))
   .sort((a, b) => order.findIndex((o) => a.includes(o)) - order.findIndex((o) => b.includes(o)))

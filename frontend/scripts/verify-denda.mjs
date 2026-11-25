@@ -50,11 +50,11 @@ async function main() {
 
   const p = await a.supabase.rpc('propose_round', { p_period: 'weekly', p_target_kg: 0.5, p_denda: 'Belanja makan' })
   const onProposed = await a.supabase.rpc('set_denda_done', { p_round_id: p.data, p_done: true })
-  check('No denda on a proposed round', /no denda/.test(onProposed.error?.message ?? ''), onProposed.error?.message)
+  check('No penalty on a proposed round', /no penalty/.test(onProposed.error?.message ?? ''), onProposed.error?.message)
 
   await b.supabase.rpc('accept_round', { p_round_id: p.data, p_version: 1 })
   const onActive = await b.supabase.rpc('set_denda_done', { p_round_id: p.data, p_done: true })
-  check('No denda on a running round', /no denda/.test(onActive.error?.message ?? ''), onActive.error?.message)
+  check('No penalty on a running round', /no penalty/.test(onActive.error?.message ?? ''), onActive.error?.message)
 
   const outsider = await c.supabase.rpc('set_denda_done', { p_round_id: p.data, p_done: true })
   check("Outsider can't touch our round", /Round not found/.test(outsider.error?.message ?? ''), outsider.error?.message)

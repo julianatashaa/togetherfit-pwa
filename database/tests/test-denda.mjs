@@ -47,11 +47,11 @@ check('Anon cannot mark denda', !!anon.error)
 const passed = await playRound(c, d, 79.4, 69.5)
 check('Setup: round passed', (await q('select status from rounds where id = $1', [passed]))[0].status === 'passed')
 const noDenda = await as(db, c, 'select set_denda_done($1, true)', [passed])
-check('No denda on a passed round', /no denda/.test(noDenda.error ?? ''), noDenda.error)
+check('No penalty on a passed round', /no penalty/.test(noDenda.error ?? ''), noDenda.error)
 
 const p = await as(db, a, "select propose_round('weekly', 0.5, 'x') id")
 const act = await as(db, a, 'select set_denda_done($1, true)', [p.rows[0].id])
-check('No denda on a proposed round', /no denda/.test(act.error ?? ''), act.error)
+check('No penalty on a proposed round', /no penalty/.test(act.error ?? ''), act.error)
 check('Next round can be proposed while a denda is outstanding', !p.error, p.error)
 
 done()

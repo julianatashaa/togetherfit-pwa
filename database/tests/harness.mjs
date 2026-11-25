@@ -42,6 +42,9 @@ create function storage.foldername(name text) returns text[] language sql as $$
   select string_to_array(name, '/')
 $$;
 
+-- Supabase ships an (initially empty) publication that Realtime reads.
+create publication supabase_realtime;
+
 grant usage on schema public, auth, extensions, storage to anon, authenticated;
 grant execute on all functions in schema auth, extensions to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;

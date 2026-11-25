@@ -62,7 +62,7 @@ async function main() {
   await pair(c, d)
 
   const bad = await a.supabase.rpc('propose_round', { p_period: 'weekly', p_target_kg: 0.5, p_denda: '  ' })
-  check('Blank denda rejected with a friendly message', /Write a denda/.test(bad.error?.message ?? ''), bad.error?.message)
+  check('Blank penalty rejected with a friendly message', /Write a penalty/.test(bad.error?.message ?? ''), bad.error?.message)
 
   const p = await a.supabase.rpc('propose_round', { p_period: 'weekly', p_target_kg: 0.5, p_denda: 'Belanja makan' })
   const roundId = p.data

@@ -27,8 +27,8 @@ for (const [args, re, label] of [
   [["daily", 0.5, 'x'], /weekly or monthly/, 'bad period'],
   [['weekly', 0, 'x'], /more than 0/, 'zero target'],
   [['weekly', 25, 'x'], /at most 20/, 'huge target'],
-  [['weekly', 0.5, '   '], /Write a denda/, 'blank denda'],
-  [['weekly', 0.5, 'x'.repeat(201)], /under 200/, 'long denda']
+  [['weekly', 0.5, '   '], /Write a penalty/, 'blank penalty'],
+  [['weekly', 0.5, 'x'.repeat(201)], /penalty under 200/, 'long penalty']
 ]) {
   const r = await as(db, a, 'select propose_round($1, $2, $3)', args)
   check(`Validation: ${label}`, re.test(r.error ?? ''), r.error)
