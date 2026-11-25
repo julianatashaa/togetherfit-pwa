@@ -9,11 +9,13 @@
 //   - Supabase personal access tokens (sbp_...)  -- used by gen:types only
 //   - any JWT whose role is service_role          -- admin key, server only
 //   - the names of server-only variables
-import { readdirSync, readFileSync, statSync } from 'fs'
-import { dirname, join } from 'path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
+import { basename, dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 
-const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'spa')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
+// Scan whichever builds exist (installable PWA and/or plain SPA).
+const DISTS = ['pwa', 'spa'].map((d) => join(ROOT, d)).filter((d) => existsSync(join(d, 'index.html')))
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -35,13 +37,11 @@ function jwtRoles(text) {
   return roles
 }
 
-let files
-try {
-  files = walk(DIST).filter((f) => /\.(js|css|html|json|map|webmanifest)$/.test(f))
-} catch {
-  console.error(`No build found at ${DIST}. Run \`npm run build\` first.`)
+if (!DISTS.length) {
+  console.error('No build found in dist/. Run `npm run build` first.')
   process.exit(1)
 }
+const files = DISTS.flatMap(walk).filter((f) => /\.(js|css|html|json|map|webmanifest)$/.test(f))
 
 const problems = []
 for (const file of files) {
@@ -58,4 +58,4 @@ if (problems.length) {
   process.exit(1)
 }
 
-console.log(`OK: scanned ${files.length} files in dist/spa, no secrets found.`)
+console.log(`OK: scanned ${files.length} files in ${DISTS.map((d) => 'dist/' + basename(d)).join(' + ')}, no secrets found.`)

@@ -23,6 +23,8 @@
 
       <NextStepCard :step="step" :countdown="countdown" :busy="reminding" @remind="remind" />
 
+      <InstallCard variant="banner" />
+
       <CurrentRoundCard :round="data.round" :me="me" :partner="partnerProfile" :now="now" />
 
       <section aria-label="Weight progress" class="home-page__stack home-page__stack--tight">
@@ -78,6 +80,7 @@ import CurrentRoundCard from '../components/dashboard/CurrentRoundCard.vue'
 import WeightProgressCard from '../components/dashboard/WeightProgressCard.vue'
 import RoundRecordCard from '../components/dashboard/RoundRecordCard.vue'
 import AchievementTile from '../components/achievements/AchievementTile.vue'
+import InstallCard from '../components/pwa/InstallCard.vue'
 
 // Only the countdown needs a clock; data changes arrive live (stores/live.ts).
 const CLOCK_MS = 30_000

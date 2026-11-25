@@ -2,7 +2,7 @@ module.exports = function () {
   return {
     supportTS: true,
 
-    boot: ['pinia', 'auth'],
+    boot: ['pinia', 'pwa', 'auth'],
 
     css: ['app.scss'],
 
@@ -27,6 +27,20 @@ module.exports = function () {
       plugins: ['Notify']
     },
 
-    animations: []
+    animations: [],
+
+    // Installable app (Phase D). See src-pwa/custom-service-worker.ts for
+    // what is cached; no push notifications.
+    pwa: {
+      workboxMode: 'injectManifest',
+      injectPwaMetaTags: true,
+      swFilename: 'sw.js',
+      manifestFilename: 'manifest.json',
+      useCredentialsForManifestTag: false,
+      extendInjectManifestOptions(cfg) {
+        // Precache the offline page too (it lives in public/).
+        cfg.globPatterns = ['**/*.{js,css,html,png,svg,woff2,woff,ttf,json,ico}']
+      }
+    }
   }
 }

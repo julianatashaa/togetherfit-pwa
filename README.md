@@ -174,3 +174,13 @@ This needs a Supabase personal access token (Account → Access Tokens) in `fron
 
 - The frontend bundle may only ever contain the project URL and the **anon** key (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Vite only exposes `VITE_`-prefixed variables, and `quasar.config.js` passes no others, so `SUPABASE_ACCESS_TOKEN` (and `backend/.env`'s service key) can't reach the browser.
 - `cd frontend && npm run build && npm run check:bundle` scans the build for personal access tokens, service_role keys and server-only variable names, and fails if it finds any.
+
+### Installable app (PWA)
+
+`cd frontend && npm run build` builds the installable app into `frontend/dist/pwa` (manifest, icons, service worker, `offline.html`). `npm run build:spa` still builds a plain web app into `dist/spa`.
+
+- **Caching:** the app itself is saved for offline use; page loads are network-first, so a new version shows straight away. Supabase requests (data, login, live updates) are never cached. See `src-pwa/custom-service-worker.ts`.
+- **Install:** Android and desktop Chrome/Edge get an "Install" button (Home card and Profile); iPhone/iPad get a short "Add to Home Screen" guide. No push notifications.
+- **Check it:** `npm run check:pwa` runs the real service worker in a browser (manifest, icons, network-first, offline, offline page, nothing from Supabase cached). `npm run check:bundle` scans for secrets.
+- **Icons:** generated from the logo by `node scripts/make-icons.mjs`.
+- **Hosting:** must be served over HTTPS (localhost is fine for testing), with every unknown path falling back to `index.html` (history-mode routing). Serve `sw.js` with `Cache-Control: no-cache` so updates are picked up.

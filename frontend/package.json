@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "quasar dev",
-    "build": "quasar build",
+    "build": "quasar build -m pwa",
     "preview": "quasar preview",
     "typecheck": "tsc --noEmit",
     "verify:live": "node scripts/verify-all.mjs",
@@ -13,7 +13,10 @@
     "check:bundle": "node scripts/check-bundle.mjs",
     "test:routes": "npx -y tsx@4.19.2 scripts/test-route-decision.ts",
     "screenshots": "node scripts/screenshots/run.mjs",
-    "test:ui": "npx -y tsx@4.19.2 scripts/test-ui-logic.ts && npx -y tsx@4.19.2 scripts/test-route-decision.ts"
+    "test:ui": "npx -y tsx@4.19.2 scripts/test-ui-logic.ts && npx -y tsx@4.19.2 scripts/test-route-decision.ts",
+    "build:spa": "quasar build",
+    "dev:pwa": "quasar dev -m pwa",
+    "check:pwa": "node scripts/check-pwa.mjs"
   },
   "dependencies": {
     "@quasar/extras": "^1.0.0",
@@ -29,6 +32,13 @@
     "@vue/compiler-sfc": "^3.4.0",
     "playwright": "^1.49.1",
     "typescript": "^5.5.0",
-    "vite": "^2.9.13"
+    "vite": "^2.9.13",
+    "workbox-build": "7.0.x",
+    "workbox-cacheable-response": "7.0.x",
+    "workbox-core": "7.0.x",
+    "workbox-expiration": "7.0.x",
+    "workbox-precaching": "7.0.x",
+    "workbox-routing": "7.0.x",
+    "workbox-strategies": "7.0.x"
   }
 }

@@ -49,6 +49,8 @@
       :to="{ name: 'profile-edit' }"
     />
 
+    <InstallCard variant="row" />
+
     <router-link :to="{ name: 'achievements' }" class="tf-card profile-page__ach">
       <q-icon name="sym_r_military_tech" size="26px" color="accent" aria-hidden="true" />
       <span class="profile-page__ach-text">
@@ -80,6 +82,7 @@ import { useCoupleStore } from '../stores/couple'
 import { getCoupleTimezone } from '../services/coupleService'
 import { DEFAULT_TIMEZONE } from '../utils/time'
 import PersonAvatar from '../components/shell/PersonAvatar.vue'
+import InstallCard from '../components/pwa/InstallCard.vue'
 
 const { signOut } = useAuth()
 const authStore = useAuthStore()
