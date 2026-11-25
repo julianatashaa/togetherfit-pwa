@@ -160,6 +160,40 @@ export interface Database {
         Update: Record<string, never>
         Relationships: []
       }
+      rounds: {
+        Row: {
+          id: string
+          couple_id: string
+          challenge_id: string
+          period: 'weekly' | 'monthly'
+          target_kg: number
+          denda: string
+          status: 'proposed' | 'active' | 'passed' | 'failed'
+          proposed_by: string
+          version: number
+          starts_at: string | null
+          ends_at: string | null
+          evaluated_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        // Only ever written by the round RPCs in 015 (security definer) --
+        // there is no client insert/update policy.
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: []
+      }
+      round_partners: {
+        Row: {
+          round_id: string
+          user_id: string
+          agreed_at: string | null
+          denda_done_at: string | null
+        }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: []
+      }
       user_achievements: {
         Row: {
           id: string
@@ -211,6 +245,18 @@ export interface Database {
       join_couple_by_code: {
         Args: { p_code: string }
         Returns: { couple_id: string }[]
+      }
+      propose_round: {
+        Args: { p_period: string; p_target_kg: number; p_denda: string }
+        Returns: string
+      }
+      update_round_proposal: {
+        Args: { p_round_id: string; p_period: string; p_target_kg: number; p_denda: string }
+        Returns: undefined
+      }
+      accept_round: {
+        Args: { p_round_id: string; p_version: number }
+        Returns: undefined
       }
     }
   }

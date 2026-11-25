@@ -5,6 +5,7 @@ import OnboardingPage from '../pages/OnboardingPage.vue'
 import DashboardPage from '../pages/DashboardPage.vue'
 import CheckInPage from '../pages/CheckInPage.vue'
 import PairingPage from '../pages/PairingPage.vue'
+import RoundPage from '../pages/RoundPage.vue'
 import { authGuard } from './route-guard'
 
 export const routes: RouteRecordRaw[] = [
@@ -34,6 +35,12 @@ export const routes: RouteRecordRaw[] = [
     path: '/check-in',
     name: 'check-in',
     component: CheckInPage,
+    meta: { requiresAuth: true, requiresProfile: true }
+  },
+  {
+    path: '/round',
+    name: 'round',
+    component: RoundPage,
     meta: { requiresAuth: true, requiresProfile: true }
   },
   {

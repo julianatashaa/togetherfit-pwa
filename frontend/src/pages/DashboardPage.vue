@@ -32,6 +32,14 @@
         No active challenge yet for you and your partner.
       </div>
 
+      <q-card v-if="data.partners.length >= 2" flat class="tf-card round-card q-mb-md">
+        <div class="round-card__text">
+          <div class="text-subtitle1 round-card__title">{{ roundCard.title }}</div>
+          <div class="round-card__hint">{{ roundCard.hint }}</div>
+        </div>
+        <q-btn :label="roundCard.action" color="primary" no-caps @click="router.push({ name: 'round' })" />
+      </q-card>
+
       <template v-if="data.partners.length > 0">
         <div class="row q-col-gutter-md q-mb-md">
           <div v-for="partner in data.partners" :key="partner.profile.id" class="col-12 col-md-6">
@@ -88,6 +96,7 @@ import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 import { useProfileStore } from '../stores/profile'
+import { useAuthStore } from '../stores/auth'
 import { useDashboard } from '../composables/useDashboard'
 import { getCurrentCheckInDate } from '../utils/checkInSchedule'
 import CoupleHeader from '../components/dashboard/CoupleHeader.vue'
@@ -99,12 +108,33 @@ import AchievementBadge from '../components/dashboard/AchievementBadge.vue'
 const router = useRouter()
 const { signOut } = useAuth()
 const profileStore = useProfileStore()
+const authStore = useAuthStore()
 const { data, loading, error, load } = useDashboard()
 
 const greetingName = computed(() => profileStore.profile?.name || 'there')
 const headerPartners = computed(() => (data.value?.partners ?? []).map((p) => ({ name: p.profile.name })))
 
 const nextCheckInDate = getCurrentCheckInDate().toISOString()
+
+// Entry point to the Round page. (The full round display -- goal, denda,
+// countdown, check-in status -- replaces this in a later step.)
+const roundCard = computed(() => {
+  const round = data.value?.round
+  const me = authStore.user?.id
+  const partnerName = data.value?.partners.find((p) => p.profile.id !== me)?.profile.name || 'your partner'
+
+  if (round?.status === 'proposed') {
+    return round.proposedBy === me
+      ? { title: 'Round proposed', hint: `Waiting for ${partnerName} to agree.`, action: 'View' }
+      : { title: `${partnerName} proposed a round`, hint: 'Agree or suggest changes.', action: 'Review' }
+  }
+
+  if (round?.status === 'active') {
+    return { title: 'Round in progress', hint: `Lose ${round.targetKg} kg each · denda: ${round.denda}`, action: 'Details' }
+  }
+
+  return { title: 'No round yet', hint: 'Agree on a target and a denda together.', action: 'Set up round' }
+})
 
 onMounted(load)
 </script>
@@ -132,6 +162,25 @@ onMounted(load)
     display: flex;
     justify-content: center;
     margin-top: 8px;
+  }
+}
+
+.round-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  &__title {
+    font-weight: 600;
+    color: $tf-text-primary;
+  }
+
+  &__hint {
+    font-size: 13px;
+    color: $tf-text-secondary;
+    margin-top: 2px;
+    word-break: break-word;
   }
 }
 

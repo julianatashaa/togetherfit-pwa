@@ -7,6 +7,7 @@ import { getProfiles } from '../services/profileService'
 import { getLatestCheckins } from '../services/weightService'
 import { getCoupleStreak, type CoupleStreak } from '../services/streakService'
 import { getAchievementsWithStatus, type AchievementStatus } from '../services/achievementService'
+import { getLatestRound, type Round } from '../services/roundService'
 
 export interface PartnerProgress {
   profile: UserProfile
@@ -19,6 +20,8 @@ export interface DashboardData {
   achievements: AchievementStatus[]
   hasCouple: boolean
   hasActiveChallenge: boolean
+  // Most recent round (any status), null if none yet or not fully paired.
+  round: Round | null
 }
 
 const EMPTY_STREAK: CoupleStreak = { successfulWeeks: 0, failedStreak: 0, consequenceLevel: 0 }
@@ -48,15 +51,17 @@ export function useDashboard() {
           streak: EMPTY_STREAK,
           achievements: await getAchievementsWithStatus(userId),
           hasCouple: false,
-          hasActiveChallenge: false
+          hasActiveChallenge: false,
+          round: null
         }
         return
       }
 
-      const [challenge, profiles, achievements] = await Promise.all([
+      const [challenge, profiles, achievements, round] = await Promise.all([
         getActiveChallenge(membership.coupleId),
         getProfiles(membership.memberUserIds),
-        getAchievementsWithStatus(userId)
+        getAchievementsWithStatus(userId),
+        membership.memberUserIds.length >= 2 ? getLatestRound(membership.coupleId) : Promise.resolve(null)
       ])
 
       // Current user first, partner second. (A comparator that only looks
@@ -76,7 +81,8 @@ export function useDashboard() {
           streak: EMPTY_STREAK,
           achievements,
           hasCouple: true,
-          hasActiveChallenge: false
+          hasActiveChallenge: false,
+          round
         }
         return
       }
@@ -96,7 +102,8 @@ export function useDashboard() {
         streak,
         achievements,
         hasCouple: true,
-        hasActiveChallenge: true
+        hasActiveChallenge: true,
+        round
       }
     } catch (err: any) {
       error.value = err.message || 'Unable to load dashboard data.'

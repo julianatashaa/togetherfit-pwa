@@ -1,0 +1,118 @@
+<template>
+  <q-form class="round-form" @submit.prevent="submit">
+    <div class="round-form__label">How long is the round?</div>
+    <q-btn-toggle
+      v-model="period"
+      spread
+      no-caps
+      unelevated
+      toggle-color="primary"
+      color="grey-2"
+      text-color="grey-9"
+      :options="[
+        { label: 'Weekly', value: 'weekly' },
+        { label: 'Monthly', value: 'monthly' }
+      ]"
+    />
+
+    <q-input
+      v-model="target"
+      label="Target weight loss (kg) — same for both of you"
+      type="number"
+      step="0.1"
+      min="0.1"
+      max="20"
+      dense
+      class="q-mt-md"
+      :hint="period === 'weekly' ? 'e.g. 0.5 kg a week' : 'e.g. 2 kg a month'"
+      :rules="[requiredRule, targetRule]"
+    />
+
+    <q-input
+      v-model="denda"
+      label="Denda (if the team fails, you both do this)"
+      dense
+      maxlength="200"
+      class="q-mt-md"
+      :rules="[requiredTextRule]"
+    />
+    <div class="round-form__chips">
+      <q-chip
+        v-for="idea in DENDA_IDEAS"
+        :key="idea"
+        clickable
+        dense
+        outline
+        color="primary"
+        @click="denda = idea"
+      >
+        {{ idea }}
+      </q-chip>
+    </div>
+
+    <q-btn type="submit" :label="submitLabel" color="primary" class="full-width q-mt-lg" :loading="saving" />
+    <q-btn
+      v-if="cancellable"
+      flat
+      label="Cancel"
+      color="grey-7"
+      class="full-width q-mt-sm"
+      :disable="saving"
+      @click="emit('cancel')"
+    />
+  </q-form>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { RoundPeriod, RoundSettings } from '../../services/roundService'
+import { requiredRule } from '../../utils/validationRules'
+
+const props = defineProps<{
+  initial: RoundSettings
+  submitLabel: string
+  saving?: boolean
+  cancellable?: boolean
+}>()
+
+const emit = defineEmits<{
+  submit: [settings: RoundSettings]
+  cancel: []
+}>()
+
+const DENDA_IDEAS = ['Belanja makan', '30 min walk', 'Pijat 15 menit', 'Cuci piring seminggu']
+
+const period = ref<RoundPeriod>(props.initial.period)
+const target = ref(String(props.initial.targetKg))
+const denda = ref(props.initial.denda)
+
+const targetRule = (val: string) => {
+  const n = Number(val)
+  return (n > 0 && n <= 20) || 'Between 0.1 and 20 kg'
+}
+const requiredTextRule = (val: string) => (val ?? '').trim().length > 0 || 'Required'
+
+function submit() {
+  emit('submit', { period: period.value, targetKg: Number(target.value), denda: denda.value.trim() })
+}
+</script>
+
+<style scoped lang="scss">
+.round-form {
+  width: 100%;
+  text-align: left;
+
+  &__label {
+    font-size: 13px;
+    color: $tf-text-secondary;
+    margin-bottom: 6px;
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-top: 4px;
+  }
+}
+</style>
