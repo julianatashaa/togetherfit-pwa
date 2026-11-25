@@ -9,9 +9,11 @@ import { evaluateMyRounds } from '../services/roundService'
 // marked done, a round closing. Screens don't poll; they watch `tick` and
 // reload when it changes.
 //
-// Privacy: Realtime only delivers a change to someone who can SELECT that
-// row under RLS, so these subscriptions only ever carry the couple's own
-// rows (see database/tests/test-realtime.mjs, scripts/verify-realtime.mjs).
+// Privacy: Realtime only delivers an INSERT/UPDATE to someone who can
+// SELECT that row under RLS, so these subscriptions only ever carry the
+// couple's own rows (see database/tests/test-realtime.mjs,
+// scripts/verify-realtime.mjs). DELETE events are not subscribed to at all,
+// and no event payload is ever read (see start()).
 //
 // Fallbacks:
 //   * while the channel isn't connected, tick every 60 s;
@@ -54,18 +56,42 @@ export const useLiveStore = defineStore('live', () => {
     channelCoupleId = coupleId
     startFallback() // until the channel confirms it's subscribed
 
-    const filter = `couple_id=eq.${coupleId}`
-    channel = supabase
-      .channel(`couple-${coupleId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'couple_members', filter }, bump)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'rounds', filter }, bump)
-      // Penalty change requests and answers (023).
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'round_penalty_changes', filter }, bump)
-      // These two have no couple_id column to filter on; RLS limits them to
-      // the couple's own rows anyway.
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'round_partners' }, bump)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'round_weigh_ins' }, bump)
-      .subscribe((status) => {
+    const byCouple = `couple_id=eq.${coupleId}`
+    const watched: { table: string; filter?: string }[] = [
+      { table: 'couple_members', filter: byCouple },
+      { table: 'rounds', filter: byCouple },
+      // Penalty change requests, answers and withdrawals (023/024).
+      { table: 'round_penalty_changes', filter: byCouple },
+      // The couple's own row: stamped when a proposal is cancelled (024),
+      // since the cancel itself is a DELETE.
+      { table: 'couples', filter: `id=eq.${coupleId}` },
+      // No couple_id column to filter on; RLS limits them to the couple's
+      // own rows anyway.
+      { table: 'round_partners' },
+      { table: 'round_weigh_ins' }
+    ]
+
+    channel = supabase.channel(`couple-${coupleId}`)
+    for (const { table, filter } of watched) {
+      // INSERT and UPDATE only. Realtime checks those against RLS, so they
+      // only ever reach the two partners. DELETE events can't be
+      // RLS-checked (the row is gone) and would reach every subscriber, so
+      // we never subscribe to them; deletions that matter to the partner
+      // come with an UPDATE instead (see 024).
+      //
+      // The handler never reads the event payload: any event only means
+      // "something changed, refetch", and screens reload through the normal
+      // RLS-protected queries.
+      for (const event of ['INSERT', 'UPDATE'] as const) {
+        channel = channel.on(
+          'postgres_changes',
+          { event, schema: 'public', table, ...(filter ? { filter } : {}) },
+          () => bump()
+        )
+      }
+    }
+
+    channel.subscribe((status) => {
         connected.value = status === 'SUBSCRIBED'
         if (connected.value) {
           stopFallback()

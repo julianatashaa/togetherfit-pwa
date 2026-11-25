@@ -7,7 +7,12 @@
 // B (partner), C (another couple) and X (unpaired) subscribe to every
 // published table with NO filter -- the worst case: only RLS decides what
 // each receives. Then A proposes a round, B agrees, A records a start
-// weight. B must hear about it; C and X must hear nothing about A/B.
+// weight, asks for a penalty change and withdraws it (023/024); D cancels a
+// proposal of C/D's (024). B must hear about A/B's changes and C about the
+// cancel; nobody may hear about another couple's rows. DELETE events (which
+// Realtime can't check against RLS) may reach anyone, so any that arrive
+// must carry nothing but primary-key columns. The app itself never
+// subscribes to DELETE (src/stores/live.ts).
 //
 // Signs up throwaway accounts (tf-verify-...@example.com).
 import { createClient } from '@supabase/supabase-js'
@@ -15,7 +20,16 @@ import { loadTestEnv } from './lib/testEnv.mjs'
 
 const env = loadTestEnv()
 const created = []
-const TABLES = ['couple_members', 'rounds', 'round_partners', 'round_weigh_ins']
+const TABLES = ['couple_members', 'couples', 'rounds', 'round_partners', 'round_weigh_ins', 'round_penalty_changes']
+// Primary-key columns per table: all a DELETE event may ever carry.
+const PRIMARY_KEYS = {
+  couple_members: ['id'],
+  couples: ['id'],
+  rounds: ['id'],
+  round_partners: ['round_id', 'user_id'],
+  round_weigh_ins: ['id'],
+  round_penalty_changes: ['id']
+}
 const SETTLE_MS = 6000
 
 const client = () =>
@@ -45,7 +59,7 @@ async function listen(u, label) {
   const channel = u.supabase.channel(`verify-${label}-${Math.random().toString(36).slice(2)}`)
   for (const table of TABLES) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
-      events.push({ table, type: payload.eventType, row: payload.new ?? {} })
+      events.push({ table, type: payload.eventType, row: payload.new ?? {}, old: payload.old ?? {} })
     })
   }
   await new Promise((resolve, reject) => {
@@ -81,7 +95,7 @@ async function main() {
   const d = await signUp('d')
   const x = await signUp('x')
   const abCouple = await pair(a, b)
-  await pair(c, d)
+  const cdCouple = await pair(c, d)
 
   const bl = await listen(b, 'B')
   const cl = await listen(c, 'C')
@@ -96,6 +110,21 @@ async function main() {
   if (acc.error) throw new Error(acc.error.message)
   const sw = await a.supabase.rpc('record_start_weight', { p_round_id: roundId, p_weight_kg: 79.6 })
   if (sw.error) throw new Error(sw.error.message)
+
+  // 023/024: A asks for a penalty change, then withdraws it.
+  const v = (await a.supabase.from('rounds').select('version').eq('id', roundId).single()).data.version
+  const req = await a.supabase.rpc('request_penalty_change', { p_round_id: roundId, p_denda: '30-minute walk', p_version: v })
+  if (req.error) throw new Error(req.error.message)
+  await sleep(1500)
+  const wd = await a.supabase.rpc('withdraw_penalty_change', { p_round_id: roundId })
+  if (wd.error) throw new Error(wd.error.message)
+
+  // 024: C proposes, D cancels (a DELETE plus the couple-row stamp).
+  const cp = await c.supabase.rpc('propose_round', { p_period: 'weekly', p_target_kg: 0.5, p_denda: 'x' })
+  if (cp.error) throw new Error(cp.error.message)
+  await sleep(1500)
+  const cc = await d.supabase.rpc('cancel_round_proposal', { p_round_id: cp.data })
+  if (cc.error) throw new Error(cc.error.message)
   await sleep(SETTLE_MS)
 
   const aboutAB = (e) =>
@@ -104,9 +133,22 @@ async function main() {
   check('Partner B received the new round', bl.events.some((e) => e.table === 'rounds' && e.row.id === roundId), JSON.stringify(bl.events.map((e) => e.table)))
   check('Partner B received the round becoming active', bl.events.some((e) => e.table === 'rounds' && e.row.id === roundId && e.row.status === 'active'))
   check("Partner B received A's start weight", bl.events.some((e) => e.table === 'round_weigh_ins' && e.row.round_id === roundId))
-  check('Another couple (C) received nothing about A/B', !cl.events.some(aboutAB), JSON.stringify(cl.events.filter(aboutAB)))
-  check('Outsider (X) received nothing about A/B', !xl.events.some(aboutAB), JSON.stringify(xl.events.filter(aboutAB)))
-  check('Outsider (X) received no events at all', xl.events.length === 0, JSON.stringify(xl.events))
+  check("Partner B received A's penalty change request", bl.events.some((e) => e.table === 'round_penalty_changes' && e.row.round_id === roundId && e.row.status === 'pending'))
+  check("Partner B received A's withdrawal", bl.events.some((e) => e.table === 'round_penalty_changes' && e.row.round_id === roundId && e.row.status === 'withdrawn'))
+  check('C received the cancel signal on its own couple row', cl.events.some((e) => e.table === 'couples' && e.type === 'UPDATE' && e.row.id === cdCouple))
+
+  // DELETE events are the exception to RLS; ignore them for "about A/B"
+  // here and check their contents separately below.
+  const visible = (l) => l.events.filter((e) => e.type !== 'DELETE')
+  check('Another couple (C) received nothing about A/B', !visible(cl).some(aboutAB), JSON.stringify(visible(cl).filter(aboutAB)))
+  check('Partner B received nothing about C/D', !visible(bl).some((e) => e.row.couple_id === cdCouple || e.row.id === cdCouple), JSON.stringify(visible(bl).filter((e) => e.row.couple_id === cdCouple)))
+  check('Outsider (X) received nothing about A/B', !visible(xl).some(aboutAB), JSON.stringify(visible(xl).filter(aboutAB)))
+  check('Outsider (X) received no INSERT/UPDATE events at all', visible(xl).length === 0, JSON.stringify(visible(xl)))
+
+  const deletes = [bl, cl, xl].flatMap((l) => l.events.filter((e) => e.type === 'DELETE'))
+  const leaky = deletes.filter((e) => Object.keys(e.old).some((k) => !PRIMARY_KEYS[e.table].includes(k)))
+  console.log(`   (${deletes.length} DELETE event(s) seen across listeners)`)
+  check('Any DELETE event carries only primary-key columns', leaky.length === 0, JSON.stringify(leaky))
 
   for (const l of [bl, cl, xl]) await l.channel.unsubscribe()
 

@@ -442,6 +442,25 @@ export function scenarios() {
         return t
       })(),
       waitFor: 'text=Penalty changes'
+    }),
+
+    // Withdraw request (024)
+    make('47-round-withdraw-dialog', '/round', {
+      tables: withPenaltyEdits(activeRound(withHistory(baseTables())), ROUND, [
+        [ME, 'Treat to a meal', 'Cook dinner on Sunday', 'pending', '2026-11-27T12:30:00.000Z']
+      ]),
+      now: BEFORE_WINDOW,
+      actions: async (page) => {
+        await page.getByRole('button', { name: 'Withdraw request' }).click()
+      },
+      waitFor: 'text=Withdraw your request?'
+    }),
+    make('48-round-after-withdraw', '/round', {
+      tables: withPenaltyEdits(activeRound(withHistory(baseTables())), ROUND, [
+        [ME, 'Treat to a meal', 'Cook dinner on Sunday', 'withdrawn', '2026-11-27T12:30:00.000Z']
+      ]),
+      now: BEFORE_WINDOW,
+      waitFor: 'text=withdrawn'
     })
   ]
 }

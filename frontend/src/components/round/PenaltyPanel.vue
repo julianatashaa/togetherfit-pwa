@@ -21,6 +21,16 @@
       <div class="penalty-panel__card-title">Waiting for {{ partnerName }} to agree to:</div>
       <div class="penalty-panel__card-penalty">{{ pending.newPenalty }}</div>
       <div class="penalty-panel__muted">Until they agree, the current penalty stays.</div>
+      <q-btn
+        label="Withdraw request"
+        flat
+        dense
+        no-caps
+        color="primary"
+        class="q-mt-sm"
+        :disable="saving"
+        @click="withdrawDialog = true"
+      />
     </div>
 
     <q-btn
@@ -50,6 +60,18 @@
       class="q-mt-md"
     />
 
+    <q-dialog v-model="withdrawDialog">
+      <q-card class="tf-card penalty-panel__dialog">
+        <div class="text-h6">Withdraw your request?</div>
+        <div class="penalty-panel__muted">
+          The penalty stays as it is. The edit you used is not given back, so you'll have {{ left }} of
+          {{ PENALTY_EDIT_LIMIT }} left.
+        </div>
+        <q-btn label="Withdraw request" color="primary" class="full-width q-mt-md" :loading="saving" @click="withdraw" />
+        <q-btn flat label="Keep it" color="grey-7" class="full-width q-mt-sm" :disable="saving" @click="withdrawDialog = false" />
+      </q-card>
+    </q-dialog>
+
     <q-dialog v-model="dialog">
       <q-card class="tf-card penalty-panel__dialog">
         <div class="text-h6">Change the penalty</div>
@@ -78,6 +100,7 @@
 import { computed, ref } from 'vue'
 import type { Round } from '../../services/roundService'
 import {
+  PENALTY_EDIT_LIMIT,
   penaltyEditsLabel,
   penaltyEditsLeft,
   penaltyLock,
@@ -98,7 +121,15 @@ const props = defineProps<{
 const emit = defineEmits<{
   request: [penalty: string, version: number]
   respond: [agree: boolean, version: number]
+  withdraw: []
 }>()
+
+const withdrawDialog = ref(false)
+
+function withdraw() {
+  emit('withdraw')
+  withdrawDialog.value = false
+}
 
 const left = computed(() => penaltyEditsLeft(props.round))
 const pending = computed(() => pendingPenaltyChange(props.round))

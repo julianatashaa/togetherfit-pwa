@@ -16,6 +16,7 @@ import {
   recordStartWeight,
   requestPenaltyChange,
   respondPenaltyChange,
+  withdrawPenaltyChange,
   updateRoundProposal,
   type Round,
   type RoundSettings,
@@ -240,6 +241,15 @@ export function useRound() {
     })
   }
 
+  // Take back my own pending change (024). The edit stays used.
+  function withdrawPenaltyRequest() {
+    const round = activeRound.value
+    return run(async () => {
+      if (!round) throw new FriendlyError('There is no running round.')
+      await withdrawPenaltyChange(round.id)
+    })
+  }
+
   // Agree / decline the partner's pending change, as it was on screen.
   function answerPenaltyChange(agree: boolean, reviewedVersion: number) {
     const round = activeRound.value
@@ -285,6 +295,7 @@ export function useRound() {
     cancelProposal,
     requestNewPenalty,
     answerPenaltyChange,
+    withdrawPenaltyRequest,
     markPenaltyDone,
     proposeSameAgain,
     startNextRoundSetup,

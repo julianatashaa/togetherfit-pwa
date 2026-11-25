@@ -36,6 +36,8 @@ export interface Database {
           // IANA zone, set once (016); round times are shown in it.
           timezone: string
           created_at: string
+          // 024: stamped when a proposal is cancelled (Realtime signal only)
+          rounds_changed_at: string | null
         }
         Insert: {
           id?: string
@@ -210,7 +212,7 @@ export interface Database {
           requested_by: string
           old_denda: string
           new_denda: string
-          status: 'applied' | 'pending' | 'agreed' | 'declined' | 'expired'
+          status: 'applied' | 'pending' | 'agreed' | 'declined' | 'expired' | 'withdrawn'
           responded_by: string | null
           created_at: string
           resolved_at: string | null
@@ -323,6 +325,10 @@ export interface Database {
       }
       respond_penalty_change: {
         Args: { p_round_id: string; p_version: number; p_agree: boolean }
+        Returns: undefined
+      }
+      withdraw_penalty_change: {
+        Args: { p_round_id: string }
         Returns: undefined
       }
       my_latest_weigh_in: {

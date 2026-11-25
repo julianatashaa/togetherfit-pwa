@@ -32,7 +32,9 @@ export interface RoundWeighIn {
 
 // One penalty edit (migration 023). Proposal-stage edits apply at once
 // ('applied'); in-round requests are 'pending' until the partner answers.
-export type PenaltyChangeStatus = 'applied' | 'pending' | 'agreed' | 'declined' | 'expired'
+// 'withdrawn' (024): the requester took back their pending change; the edit
+// stays used.
+export type PenaltyChangeStatus = 'applied' | 'pending' | 'agreed' | 'declined' | 'expired' | 'withdrawn'
 
 export interface PenaltyChange {
   id: string
@@ -257,6 +259,15 @@ export async function respondPenaltyChange(roundId: string, version: number, agr
     p_version: version,
     p_agree: agree
   })
+
+  if (error) {
+    throw error
+  }
+}
+
+// Takes back the caller's own pending change (024). Doesn't refund the edit.
+export async function withdrawPenaltyChange(roundId: string): Promise<void> {
+  const { error } = await supabase.rpc('withdraw_penalty_change', { p_round_id: roundId })
 
   if (error) {
     throw error

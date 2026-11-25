@@ -52,6 +52,8 @@ function outcome(c: PenaltyChange) {
       return `declined by ${nameOf(c.respondedBy)}`
     case 'expired':
       return 'expired when check-in opened'
+    case 'withdrawn':
+      return 'withdrawn'
   }
 }
 </script>

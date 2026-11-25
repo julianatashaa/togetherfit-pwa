@@ -146,6 +146,7 @@
           :saving="saving"
           @request="requestNewPenalty"
           @respond="answerPenaltyChange"
+          @withdraw="withdrawPenaltyRequest"
         />
 
         <!-- My start weight: missing, or still correctable in the first 24h -->
@@ -289,6 +290,7 @@ const {
   cancelProposal,
   requestNewPenalty,
   answerPenaltyChange,
+  withdrawPenaltyRequest,
   markPenaltyDone,
   proposeSameAgain,
   startNextRoundSetup,

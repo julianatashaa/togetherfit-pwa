@@ -12,10 +12,10 @@ const { check, done } = makeChecker()
 const db = await createDb()
 const q = (sql, p) => db.query(sql, p).then((r) => r.rows)
 
-// round_penalty_changes was added by 023.
-const PUBLISHED = ['couple_members', 'round_partners', 'round_penalty_changes', 'round_weigh_ins', 'rounds']
+// round_penalty_changes was added by 023, couples by 024 (cancel signal).
+const PUBLISHED = ['couple_members', 'couples', 'round_partners', 'round_penalty_changes', 'round_weigh_ins', 'rounds']
 const pub = (await q("select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by tablename")).map((r) => r.tablename)
-check('Exactly the five app tables are published for Realtime', JSON.stringify(pub) === JSON.stringify(PUBLISHED), JSON.stringify(pub))
+check('Exactly the six app tables are published for Realtime', JSON.stringify(pub) === JSON.stringify(PUBLISHED), JSON.stringify(pub))
 
 try {
   await rerun(db, '021_english_messages_and_realtime.sql')
