@@ -3,6 +3,8 @@
 // 2026, 11:00 MYT, during a weekly round's check-in window).
 
 export const NOW = '2026-12-02T03:00:00.000Z'
+const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
 const BEFORE_WINDOW = '2026-11-28T03:00:00.000Z' // Sat 28 Nov, mid-round
 const AFTER_END = '2026-12-03T01:00:00.000Z' // Thu 3 Dec, round closed
 
@@ -213,9 +215,9 @@ function proposed(t, by) {
   return t
 }
 
-function make(name, path, { signedIn = true, tables, waitFor, now = NOW, actions, storage, delayPaths, failPaths }) {
+function make(name, path, { signedIn = true, tables, waitFor, now = NOW, actions, storage, delayPaths, failPaths, userAgent, offline, installPrompt }) {
   const t = tables ?? baseTables()
-  return { name, path, signedIn, tables: t, rpc: rpcFor(t, now), user: USER, waitFor, now, actions, storage, delayPaths, failPaths }
+  return { name, path, signedIn, tables: t, rpc: rpcFor(t, now), user: USER, waitFor, now, actions, storage, delayPaths, failPaths, userAgent, offline, installPrompt }
 }
 
 const SEEN = { [`tf-result-seen-${ROUND}`]: '1' }
@@ -292,6 +294,30 @@ export function scenarios() {
       waitFor: 'text=unlocked'
     }),
     make('26-home-loading', '/home', { delayPaths: ['rpc/evaluate_my_rounds'], waitFor: '[aria-label="Loading your home screen"]' }),
-    make('27-home-error', '/home', { failPaths: ['rpc/evaluate_my_rounds'], waitFor: "text=We couldn't load your home screen" })
+    make('27-home-error', '/home', { failPaths: ['rpc/evaluate_my_rounds'], waitFor: "text=We couldn't load your home screen" }),
+
+    // Phase D: installable app
+    make('28-home-install-android', '/home', {
+      tables: activeRound(withHistory(baseTables()), { partnerEnd: 70.3 }),
+      userAgent: ANDROID_UA,
+      installPrompt: true,
+      waitFor: 'text=Install TogetherFit'
+    }),
+    make('29-profile-install-row', '/profile', { tables: withHistory(baseTables()), userAgent: ANDROID_UA, installPrompt: true, waitFor: 'text=Install TogetherFit' }),
+    make('30-home-install-iphone', '/home', {
+      tables: activeRound(withHistory(baseTables()), { partnerEnd: 70.3 }),
+      userAgent: IPHONE_UA,
+      waitFor: 'text=Show me how'
+    }),
+    make('31-iphone-guide', '/home', {
+      tables: activeRound(withHistory(baseTables()), { partnerEnd: 70.3 }),
+      userAgent: IPHONE_UA,
+      actions: async (page) => {
+        await page.getByRole('button', { name: 'Show me how' }).click()
+      },
+      waitFor: 'text=Add TogetherFit to your Home Screen'
+    }),
+    make('32-offline-banner', '/home', { tables: activeRound(withHistory(baseTables()), { partnerEnd: 70.3 }), offline: true, waitFor: "text=You're offline" }),
+    make('33-offline-page', '/offline.html', { signedIn: false, waitFor: "text=You're offline" })
   ]
 }

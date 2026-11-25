@@ -16,7 +16,8 @@ import { mockSupabase } from './mock-supabase.mjs'
 import { NOW, scenarios, USER } from './scenarios.mjs'
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const DIST = join(FRONTEND, 'dist', 'spa')
+// The installable (PWA) build if there is one, else the plain SPA build.
+const DIST = existsSync(join(FRONTEND, 'dist', 'pwa', 'index.html')) ? join(FRONTEND, 'dist', 'pwa') : join(FRONTEND, 'dist', 'spa')
 const args = process.argv.slice(2)
 const onlyIdx = args.indexOf('--only')
 const only = onlyIdx >= 0 ? args[onlyIdx + 1] : null
@@ -72,7 +73,11 @@ for (const sc of scenarios()) {
     deviceScaleFactor: 2,
     reducedMotion: 'reduce',
     locale: 'en-MY',
-    timezoneId: 'Asia/Kuala_Lumpur'
+    timezoneId: 'Asia/Kuala_Lumpur',
+    // The service worker would bypass the mocked Supabase; it's tested
+    // separately by scripts/check-pwa.mjs.
+    serviceWorkers: 'block',
+    ...(sc.userAgent ? { userAgent: sc.userAgent } : {})
   })
   const page = await context.newPage()
   await page.clock.setFixedTime(new Date(sc.now ?? NOW))
@@ -86,6 +91,23 @@ for (const sc of scenarios()) {
       ([key, value]) => window.localStorage.setItem(key, value),
       [`sb-${projectRef}-auth-token`, JSON.stringify(session)]
     )
+  }
+  if (sc.offline) {
+    // The app thinks it's offline (the mock still answers, so the screen fills in).
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }))
+  }
+  if (sc.installPrompt) {
+    // A fake Chrome/Android install prompt, fired shortly after start.
+    await page.addInitScript(() => {
+      window.addEventListener('load', () =>
+        setTimeout(() => {
+          const e = new Event('beforeinstallprompt')
+          e.prompt = async () => {}
+          e.userChoice = Promise.resolve({ outcome: 'dismissed' })
+          window.dispatchEvent(e)
+        }, 200)
+      )
+    })
   }
   if (sc.storage) {
     await page.addInitScript((pairs) => {
