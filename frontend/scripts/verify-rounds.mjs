@@ -1,5 +1,5 @@
 // End-to-end check of round proposal/agreement (migration 015) against the
-// REAL Supabase project in frontend/.env, using the same RPCs and queries
+// TEST Supabase project (frontend/.env.test.local), using the same RPCs and queries
 // the Round page makes.
 //
 //   cd frontend && node scripts/verify-rounds.mjs
@@ -7,17 +7,10 @@
 // Signs up throwaway accounts (tf-verify-...@example.com); delete them under
 // Authentication -> Users afterwards if you like.
 import { createClient } from '@supabase/supabase-js'
-import { readFileSync } from 'fs'
+import { loadTestEnv } from './lib/testEnv.mjs'
 
-const env = Object.fromEntries(
-  readFileSync('.env', 'utf8')
-    .split('\n')
-    .filter((line) => line.includes('='))
-    .map((line) => {
-      const idx = line.indexOf('=')
-      return [line.slice(0, idx).trim(), line.slice(idx + 1).trim()]
-    })
-)
+// Test project only -- see scripts/lib/testEnv.mjs
+const env = loadTestEnv()
 
 const url = env.VITE_SUPABASE_URL
 const key = env.VITE_SUPABASE_ANON_KEY

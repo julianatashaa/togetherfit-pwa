@@ -1,5 +1,5 @@
-// Live check of set_denda_done (migration 017) against the REAL Supabase
-// project in frontend/.env.
+// Live check of set_denda_done (migration 017) against the TEST Supabase
+// project (frontend/.env.test.local).
 //
 //   cd frontend && node scripts/verify-denda.mjs
 //
@@ -10,17 +10,10 @@
 //
 // Signs up throwaway accounts (tf-verify-...@example.com).
 import { createClient } from '@supabase/supabase-js'
-import { readFileSync } from 'fs'
+import { loadTestEnv } from './lib/testEnv.mjs'
 
-const env = Object.fromEntries(
-  readFileSync('.env', 'utf8')
-    .split('\n')
-    .filter((line) => line.includes('='))
-    .map((line) => {
-      const idx = line.indexOf('=')
-      return [line.slice(0, idx).trim(), line.slice(idx + 1).trim()]
-    })
-)
+// Test project only -- see scripts/lib/testEnv.mjs
+const env = loadTestEnv()
 
 const created = []
 const client = () => createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, { auth: { persistSession: false } })

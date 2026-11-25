@@ -6,7 +6,8 @@
     "dev": "quasar dev",
     "build": "quasar build",
     "preview": "quasar preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify:live": "node scripts/verify-all.mjs"
   },
   "dependencies": {
     "@quasar/extras": "^1.0.0",

@@ -1,5 +1,5 @@
-// End-to-end check of the invite -> join flow against the REAL Supabase
-// project in frontend/.env, using the same RPC calls the Pairing page makes.
+// End-to-end check of the invite -> join flow against the TEST Supabase
+// project (frontend/.env.test.local), using the same RPC calls the Pairing page makes.
 //
 //   cd frontend && node scripts/verify-pairing.mjs
 //
@@ -7,17 +7,10 @@
 // removed with the anon key -- delete them under Authentication -> Users if
 // you want a tidy user list.
 import { createClient } from '@supabase/supabase-js'
-import { readFileSync } from 'fs'
+import { loadTestEnv } from './lib/testEnv.mjs'
 
-const env = Object.fromEntries(
-  readFileSync('.env', 'utf8')
-    .split('\n')
-    .filter((line) => line.includes('='))
-    .map((line) => {
-      const idx = line.indexOf('=')
-      return [line.slice(0, idx).trim(), line.slice(idx + 1).trim()]
-    })
-)
+// Test project only -- see scripts/lib/testEnv.mjs
+const env = loadTestEnv()
 
 const url = env.VITE_SUPABASE_URL
 const key = env.VITE_SUPABASE_ANON_KEY
